@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from email.message import EmailMessage
-from typing import Callable
 from urllib.parse import urlparse
 
 from qotd.domain.contacts import normalize_email_addresses
 from qotd.domain.canonical import OUTBOUND_PENDING, OutboundMessage, new_id
 from qotd.domain.models import OPTION_LABELS
 from qotd.presentation.emails import ANSWER_INSTRUCTION_RESULT_SUBJECT, ORGANIZER_OUTCOME_SUBJECTS
-from qotd.usecases.ports import ParsedEmailMessage
-from qotd.external.email.runtime import build_organizer_email, mark_gmail_message_read, search_messages, send_gmail_message
+from qotd.usecases.ports import MessageFetcher, MessageMarker, MessageSender, ParsedEmailMessage
+from qotd.presentation.emails import build_organizer_email
 from qotd.usecases.ports import CanonicalState
 from qotd.usecases.handle_answer import ANSWER_TEMPLATE_SOURCE_URL, apply_answer_instruction
 from qotd.usecases.parse_organizer_instruction import parse_organizer_instruction_payload
@@ -46,14 +44,9 @@ class ProcessSetAnswerEmailsConfig:
     """Configuration for processing Organizer Answer emails."""
 
     sender: str
-    gmail_user: str
     organizer_emails: tuple[str, ...]
-    oauth_client_id: str
-    oauth_client_secret: str
-    oauth_refresh_token: str
     state_store: object
     query: str = ANSWER_INSTRUCTION_QUERY
-    max_results: int = 25
     dry_run: bool = False
 
 
@@ -140,9 +133,9 @@ def set_answer_response_body(
 def process_set_answer_emails(
     config: ProcessSetAnswerEmailsConfig,
     *,
-    fetch_messages: Callable[[str], list[ParsedEmailMessage]] | None = None,
-    send_message: Callable[[EmailMessage], str] | None = None,
-    mark_message_handled: Callable[[str], None] | None = None,
+    fetch_messages: MessageFetcher,
+    send_message: MessageSender | None = None,
+    mark_message_handled: MessageMarker | None = None,
 ) -> ProcessSetAnswerEmailsResult:
     """Process Organizer Answer instructions from approved Organizers."""
 
@@ -153,34 +146,9 @@ def process_set_answer_emails(
     if not approved_senders:
         raise ValueError("at least one organizer email is required")
 
-    fetch = fetch_messages or (
-        lambda query: search_messages(
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-            query=query,
-            max_results=config.max_results,
-        )
-    )
-    send = send_message or (
-        lambda message: send_gmail_message(
-            message,
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-        )
-    )
-    mark_handled = mark_message_handled or (
-        lambda message_id: mark_gmail_message_read(
-            message_id,
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-        )
-    )
+    fetch = fetch_messages
+    send = send_message or _unavailable_sender
+    mark_handled = mark_message_handled or _unavailable_marker
 
     processed: list[SetAnswerEmailProcessingResult] = []
     for message in fetch(config.query):
@@ -252,3 +220,11 @@ def process_set_answer_emails(
         )
 
     return ProcessSetAnswerEmailsResult(searched_query=config.query, processed=tuple(processed))
+
+
+def _unavailable_sender(_message: object) -> str:
+    raise RuntimeError("Organizer Instruction outcomes require a mailbox sender outside a dry run")
+
+
+def _unavailable_marker(_message_id: str) -> None:
+    raise RuntimeError("Organizer Instruction handling requires a mailbox marker outside a dry run")

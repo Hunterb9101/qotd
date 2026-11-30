@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import timedelta
 from email.message import EmailMessage
 
 from qotd.domain.canonical import OUTBOUND_PENDING, OUTBOUND_SENT, OutboundMessage, gmail_message_key
 from qotd.domain.clock import Clock, SystemClock
-from qotd.usecases.ports import ParsedEmailMessage
+from qotd.usecases.ports import MessageFetcher, MessageSender
 from qotd.usecases.ports import CanonicalState
 
 
-MessageFetcher = Callable[[str], list[ParsedEmailMessage]]
-MessageSender = Callable[[EmailMessage], str]
 
 
 def deliver_outbound_message(

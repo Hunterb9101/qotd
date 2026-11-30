@@ -31,15 +31,13 @@ from qotd.domain.scoring import (
     parse_iso_datetime,
     select_latest_eligible_replies,
 )
-from qotd.usecases.ports import ParsedEmailMessage
-from qotd.external.email.runtime import GmailAdapter, build_organizer_update_body, search_messages, send_gmail_message
-from qotd.usecases.ports import LLMClient
-from qotd.usecases.ports import CanonicalState
+from qotd.domain.contacts import normalize_email_addresses
+from qotd.presentation.organizer_updates import build_organizer_update_body
+from qotd.usecases.ports import CanonicalState, LLMClient, MessageFetcher, MessageSender, ParsedEmailMessage
 from qotd.usecases.get_question_history import load_question_for_game_date
 from qotd.usecases.deliver_outbound_message import deliver_outbound_message
 
 
-MessageFetcher = Callable[[str], list[ParsedEmailMessage]]
 AnswerInterpreterFactory = Callable[[StoredQuestion], Callable[[str], AnswerInterpretation]]
 DEFAULT_INTERPRET_ANSWER_PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "interpret_answer.md"
 REPLY_SUBJECT_PREFIX_RE = re.compile(r"^(?:(?:re|fw|fwd):\s*)+", re.IGNORECASE)
@@ -94,10 +92,6 @@ class ScoreResponsesConfig:
     scoring_date: date | None
     sender: str
     organizer: str
-    gmail_user: str
-    oauth_client_id: str
-    oauth_client_secret: str
-    oauth_refresh_token: str
     state_store: object
     game_date: date | None = None
     answer_interpreter_factory: AnswerInterpreterFactory | None = None
@@ -141,6 +135,21 @@ def is_question_reply_subject(subject: str, *, game_date: str) -> bool:
     return normalized == question_subject(game_date)
 
 
+def build_reply_candidate(message: ParsedEmailMessage, *, game_date: str) -> SubmissionCandidate:
+    """Build a reply candidate for later interpretation and scoring."""
+
+    normalized_email = normalize_email_addresses([message.sender_email])
+    if not normalized_email:
+        raise ValueError("reply message is missing a sender email")
+    return SubmissionCandidate(
+        game_date=game_date,
+        sender_email=normalized_email[0],
+        gmail_message_id=message.message_id,
+        received_at=message.sent_at.isoformat() if message.sent_at else "",
+        body_text=message.body_text,
+    )
+
+
 def collect_reply_candidates(
     messages: list[ParsedEmailMessage],
     *,
@@ -159,7 +168,7 @@ def collect_reply_candidates(
         if parsed.sent_at is not None and parsed.sent_at.replace(tzinfo=parsed.sent_at.tzinfo or UTC) <= question_sent_at:
             continue
         try:
-            candidates.append(GmailAdapter.build_reply_candidate(parsed, game_date=question.game_date))
+            candidates.append(build_reply_candidate(parsed, game_date=question.game_date))
         except ValueError:
             continue
     return candidates
@@ -233,8 +242,12 @@ def score_responses(
     config: ScoreResponsesConfig,
     *,
     fetch_messages: MessageFetcher | None = None,
+    send_message: MessageSender | None = None,
 ) -> ScoreResponsesResult:
-    """Collect, score, persist, and send the organizer scoring update."""
+    """Collect, score, persist, and send the organizer scoring update.
+
+    A dry run may omit the mailbox: it then reads no replies and sends nothing.
+    """
 
     current_time = config.clock.now()
     usecase_run_id = config.usecase_run_id or new_id()
@@ -253,14 +266,7 @@ def score_responses(
         def fetch_messages(_query: str) -> list[ParsedEmailMessage]:
             return []
     if fetch_messages is None:
-        def fetch_messages(gmail_query: str) -> list[ParsedEmailMessage]:
-            return search_messages(
-                user_id=config.gmail_user,
-                oauth_client_id=config.oauth_client_id,
-                oauth_client_secret=config.oauth_client_secret,
-                oauth_refresh_token=config.oauth_refresh_token,
-                query=gmail_query,
-            )
+        raise RuntimeError("Scoring requires a mailbox fetcher outside a dry run")
     collect_recent_submissions(
         state=config.state_store, fetch_messages=fetch_messages, scoring_day=scoring_date, sender=config.sender,
         collected_at=current_time,
@@ -302,10 +308,7 @@ def score_responses(
                 intent=intent,
                 sender=config.sender,
                 fetch_messages=fetch_messages,
-                send_message=lambda message: send_gmail_message(
-                    message, user_id=config.gmail_user, oauth_client_id=config.oauth_client_id,
-                    oauth_client_secret=config.oauth_client_secret, oauth_refresh_token=config.oauth_refresh_token,
-                ),
+                send_message=_require_sender(send_message),
                 is_new=existing_intent is None,
                 clock=config.clock,
             )
@@ -325,16 +328,6 @@ def score_responses(
             gmail_query=query,
             skipped_reason="missing_correct_answer",
         )
-    if fetch_messages is None:
-        def fetch_messages(gmail_query: str) -> list[ParsedEmailMessage]:
-            return search_messages(
-                user_id=config.gmail_user,
-                oauth_client_id=config.oauth_client_id,
-                oauth_client_secret=config.oauth_client_secret,
-                oauth_refresh_token=config.oauth_refresh_token,
-                query=gmail_query,
-            )
-
     replies = collect_reply_candidates(fetch_messages(query), question=question, sender=config.sender)
     interpret_answer = None
     if config.answer_interpreter_factory is not None:
@@ -427,10 +420,7 @@ def score_responses(
             intent=intent,
             sender=config.sender,
             fetch_messages=fetch_messages,
-            send_message=lambda message: send_gmail_message(
-                message, user_id=config.gmail_user, oauth_client_id=config.oauth_client_id,
-                oauth_client_secret=config.oauth_client_secret, oauth_refresh_token=config.oauth_refresh_token,
-            ),
+            send_message=_require_sender(send_message),
             is_new=existing_intent is None,
             clock=config.clock,
         )
@@ -456,3 +446,9 @@ def _scoreboard_after_events(
         ScoreboardLine(series=game.day.strftime("%m%y"), email=email, points=points)
         for email, points in sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     )
+
+
+def _require_sender(send_message: MessageSender | None) -> MessageSender:
+    if send_message is None:
+        raise RuntimeError("Scoring delivery requires a mailbox sender")
+    return send_message

@@ -67,10 +67,6 @@ def test_player_submission_and_organizer_instruction_are_processed_by_their_own_
             game_date=game_day,
             sender="qotd@example.com",
             organizer="organizer@example.com",
-            gmail_user="qotd@example.com",
-            oauth_client_id="client",
-            oauth_client_secret="secret",
-            oauth_refresh_token="token",
             state_store=state,
             dry_run=True,
         ),
@@ -88,11 +84,7 @@ def test_player_submission_and_organizer_instruction_are_processed_by_their_own_
     instruction_result = process_manual_score_event_emails(
         ProcessManualScoreEventEmailsConfig(
             sender="qotd@example.com",
-            gmail_user="qotd@example.com",
             organizer_emails=("organizer@example.com",),
-            oauth_client_id="client",
-            oauth_client_secret="secret",
-            oauth_refresh_token="token",
             state_store=state,
         ),
         fetch_messages=inbox.search,

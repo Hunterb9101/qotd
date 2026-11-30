@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import date
-from email.message import EmailMessage
 from typing import Callable
 
 from qotd.domain.dates import question_subject
@@ -14,10 +13,9 @@ from qotd.domain.generator import generate_placeholder_question
 from qotd.domain.canonical import Game, OUTBOUND_PENDING, OutboundMessage, new_id
 from qotd.domain.models import Question, StoredQuestion
 from qotd.domain.validation import validate_question
-from qotd.usecases.ports import ParsedEmailMessage
-from qotd.external.email.runtime import build_player_email, search_messages, send_gmail_message
-from qotd.usecases.ports import CanonicalState
-from qotd.usecases.check_manual_question import MessageFetcher, check_manual_question
+from qotd.presentation.emails import build_player_email
+from qotd.usecases.ports import CanonicalState, MessageFetcher, MessageSender
+from qotd.usecases.check_manual_question import check_manual_question
 from qotd.usecases.publish_game import publish_automated_game
 from qotd.usecases.get_question_history import find_latest_scored_question_before, stored_question_from_game
 from qotd.usecases.get_score_history import PlayerResults, load_player_results
@@ -25,7 +23,6 @@ from qotd.usecases.deliver_outbound_message import deliver_outbound_message
 
 
 QuestionGeneratorForDate = Callable[[date, object], Question]
-MessageSender = Callable[[EmailMessage], str]
 LOGGER = logging.getLogger(__name__)
 QUESTION_ALREADY_EXISTS = "question_subject_already_exists"
 
@@ -36,10 +33,6 @@ class SendQuestionConfig:
 
     game_date: date
     sender: str
-    gmail_user: str
-    oauth_client_id: str
-    oauth_client_secret: str
-    oauth_refresh_token: str
     state_store: object
     google_group_email: str = ""
     question_generator: QuestionGeneratorForDate | None = None
@@ -67,22 +60,19 @@ def send_question(
     fetch_messages: MessageFetcher | None = None,
     send_message: MessageSender | None = None,
 ) -> SendQuestionResult:
-    """Generate, send, and persist a QOTD question."""
+    """Generate, send, and persist a QOTD question.
+
+    ``fetch_messages`` and ``send_message`` are the organizer mailbox. A dry run
+    may omit both; without a fetcher the manual-Question check is skipped.
+    """
 
     if not isinstance(config.state_store, CanonicalState):
         raise TypeError("canonical Game state is required")
     state = config.state_store
     publication_key = f"publication:{config.game_date.isoformat()}"
 
-    if fetch_messages is None and not config.dry_run:
-        def fetch_messages(gmail_query: str) -> list[ParsedEmailMessage]:
-            return search_messages(
-                user_id=config.gmail_user,
-                oauth_client_id=config.oauth_client_id,
-                oauth_client_secret=config.oauth_client_secret,
-                oauth_refresh_token=config.oauth_refresh_token,
-                query=gmail_query,
-            )
+    if not config.dry_run and fetch_messages is None:
+        raise RuntimeError("Question publication requires a mailbox fetcher")
 
     existing_intent = state.find_outbound_message(idempotency_key=publication_key)
     if existing_intent is not None:
@@ -94,7 +84,7 @@ def send_question(
                 raise RuntimeError("Pending Question publication requires Gmail reconciliation before retry")
             deliver_outbound_message(
                 state=state, intent=existing_intent, sender=config.sender, fetch_messages=fetch_messages,
-                send_message=_gmail_sender(config), is_new=False, clock=config.clock,
+                send_message=_require_sender(send_message), is_new=False, clock=config.clock,
             )
         return _published_question_result(existing_game)
 
@@ -188,7 +178,7 @@ def send_question(
         assert fetch_messages is not None
         deliver_outbound_message(
             state=state, intent=outbound_message, sender=config.sender, fetch_messages=fetch_messages,
-            send_message=send_message or _gmail_sender(config), is_new=True, clock=config.clock,
+            send_message=_require_sender(send_message), is_new=True, clock=config.clock,
         )
     return SendQuestionResult(
         record=record,
@@ -211,11 +201,7 @@ def _published_question_result(game: Game) -> SendQuestionResult:
     )
 
 
-def _gmail_sender(config: SendQuestionConfig) -> MessageSender:
-    return lambda message: send_gmail_message(
-        message,
-        user_id=config.gmail_user,
-        oauth_client_id=config.oauth_client_id,
-        oauth_client_secret=config.oauth_client_secret,
-        oauth_refresh_token=config.oauth_refresh_token,
-    )
+def _require_sender(send_message: MessageSender | None) -> MessageSender:
+    if send_message is None:
+        raise RuntimeError("Question delivery requires a mailbox sender")
+    return send_message

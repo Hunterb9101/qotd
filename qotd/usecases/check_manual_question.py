@@ -4,17 +4,15 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 import re
-from typing import Callable
 
 from qotd.domain.dates import question_subject
 from qotd.domain.canonical import GAME_PENDING, OUTBOUND_SENT, Game, OutboundMessage, gmail_message_key, new_id
 from qotd.domain.models import Question, StoredQuestion
-from qotd.usecases.ports import ParsedEmailMessage
+from qotd.usecases.ports import MessageFetcher, ParsedEmailMessage
 from qotd.usecases.ports import CanonicalState
 from qotd.usecases.publish_game import publish_manual_game
 
 
-MessageFetcher = Callable[[str], list[ParsedEmailMessage]]
 OPTION_LINE = re.compile(r"^([A-D])[).:]\s+(.+)$")
 
 

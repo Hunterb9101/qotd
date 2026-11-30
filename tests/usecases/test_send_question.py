@@ -20,10 +20,6 @@ def test_production_send_requires_google_group_address() -> None:
                 game_date=date(2026, 7, 9),
                 sender="sender@example.com",
                 state_store=InMemoryAdapter(),
-                gmail_user="sender@example.com",
-                oauth_client_id="",
-                oauth_client_secret="",
-                oauth_refresh_token="",
             ),
             fetch_messages=lambda _query: [],
         )
@@ -39,10 +35,6 @@ def test_canonical_send_publishes_a_game_without_snapshot_state() -> None:
         SendQuestionConfig(
             game_date=first_november_game,
             sender="sender@example.com",
-            gmail_user="sender@example.com",
-            oauth_client_id="client-id",
-            oauth_client_secret="client-secret",
-            oauth_refresh_token="refresh-token",
             state_store=store,
             google_group_email="qotd-group@googlegroups.com",
             question_generator=lambda game_date, _store: Question(
@@ -75,10 +67,6 @@ def test_delivered_group_question_retains_reply_to_sender() -> None:
         SendQuestionConfig(
             game_date=date(2026, 8, 10),
             sender="sender@example.com",
-            gmail_user="sender@example.com",
-            oauth_client_id="client-id",
-            oauth_client_secret="client-secret",
-            oauth_refresh_token="refresh-token",
             state_store=InMemoryAdapter(),
             google_group_email="qotd-group@googlegroups.com",
             question_generator=lambda game_date, _store: Question(
@@ -119,10 +107,6 @@ def test_publication_loser_does_not_send_another_question() -> None:
         SendQuestionConfig(
             game_date=date(2026, 8, 10),
             sender="sender@example.com",
-            gmail_user="sender@example.com",
-            oauth_client_id="client-id",
-            oauth_client_secret="client-secret",
-            oauth_refresh_token="refresh-token",
             state_store=CompetingPublicationAdapter(),
             google_group_email="qotd-group@googlegroups.com",
             question_generator=lambda game_date, _store: Question(

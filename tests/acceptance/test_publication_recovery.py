@@ -31,10 +31,6 @@ def _config(
     return SendQuestionConfig(
         game_date=GAME_DAY,
         sender=SENDER,
-        gmail_user=SENDER,
-        oauth_client_id="client",
-        oauth_client_secret="secret",
-        oauth_refresh_token="token",
         google_group_email=GROUP,
         state_store=state,
         question_generator=question_generator or _generated_question,

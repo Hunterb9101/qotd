@@ -5,8 +5,6 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from email.message import EmailMessage
-from typing import Callable
 
 from qotd.domain.contacts import normalize_email_addresses
 from qotd.domain.canonical import (
@@ -21,8 +19,8 @@ from qotd.domain.canonical import (
 from qotd.domain.dates import QUESTION_SUBJECT_PREFIX, monthly_series
 from qotd.domain.models import ManualScoreEvent, ScoreboardLine
 from qotd.presentation.emails import MANUAL_SCORE_EVENT_RESULT_SUBJECT, ORGANIZER_OUTCOME_SUBJECTS
-from qotd.usecases.ports import ParsedEmailMessage
-from qotd.external.email.runtime import build_organizer_email, mark_gmail_message_read, search_messages, send_gmail_message
+from qotd.usecases.ports import MessageFetcher, MessageMarker, MessageSender, ParsedEmailMessage
+from qotd.presentation.emails import build_organizer_email
 from qotd.usecases.ports import CanonicalState
 from qotd.usecases.record_score_event import ManualScoreEventRequest, record_score_event
 from qotd.usecases.parse_organizer_instruction import QUOTED_HISTORY_PREFIXES, parse_organizer_instruction_payload
@@ -74,14 +72,9 @@ class ProcessManualScoreEventEmailsConfig:
     """Configuration for processing Manual Score Event Organizer Instructions."""
 
     sender: str
-    gmail_user: str
     organizer_emails: tuple[str, ...]
-    oauth_client_id: str
-    oauth_client_secret: str
-    oauth_refresh_token: str
     state_store: CanonicalState
     query: str = "is:unread"
-    max_results: int = 25
     dry_run: bool = False
 
 
@@ -389,9 +382,9 @@ def build_manual_score_event_response_body(
 def process_manual_score_event_emails(
     config: ProcessManualScoreEventEmailsConfig,
     *,
-    fetch_messages: Callable[[str], list[ParsedEmailMessage]] | None = None,
-    send_message: Callable[[EmailMessage], str] | None = None,
-    mark_message_handled: Callable[[str], None] | None = None,
+    fetch_messages: MessageFetcher,
+    send_message: MessageSender | None = None,
+    mark_message_handled: MessageMarker | None = None,
 ) -> ProcessManualScoreEventEmailsResult:
     """Process Manual Score Event Organizer Instructions from approved Organizers."""
 
@@ -399,34 +392,9 @@ def process_manual_score_event_emails(
     if not approved_senders:
         raise ValueError("at least one organizer email is required")
 
-    fetch = fetch_messages or (
-        lambda query: search_messages(
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-            query=query,
-            max_results=config.max_results,
-        )
-    )
-    send = send_message or (
-        lambda message: send_gmail_message(
-            message,
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-        )
-    )
-    mark_handled = mark_message_handled or (
-        lambda message_id: mark_gmail_message_read(
-            message_id,
-            user_id=config.gmail_user,
-            oauth_client_id=config.oauth_client_id,
-            oauth_client_secret=config.oauth_client_secret,
-            oauth_refresh_token=config.oauth_refresh_token,
-        )
-    )
+    fetch = fetch_messages
+    send = send_message or _unavailable_sender
+    mark_handled = mark_message_handled or _unavailable_marker
 
     processed: list[ManualScoreEventEmailProcessingResult] = []
     for message in fetch(config.query):
@@ -550,3 +518,11 @@ def _instruction_action(body_text: str) -> str:
         if separator and name.strip().casefold() == "action":
             return value.strip().casefold() or "unknown"
     return "unknown"
+
+
+def _unavailable_sender(_message: object) -> str:
+    raise RuntimeError("Organizer Instruction outcomes require a mailbox sender outside a dry run")
+
+
+def _unavailable_marker(_message_id: str) -> None:
+    raise RuntimeError("Organizer Instruction handling requires a mailbox marker outside a dry run")

@@ -146,8 +146,8 @@ def test_malformed_manual_score_event_email_is_durably_rejected() -> None:
     state = InMemoryAdapter()
     result = process_manual_score_event_emails(
         ProcessManualScoreEventEmailsConfig(
-            sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",),
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            sender="sender@example.com", organizer_emails=("organizer@example.com",),
+            state_store=state,
         ),
         fetch_messages=lambda _query: [
             ParsedEmailMessage("instruction", "thread", "organizer@example.com", "Correction", datetime(2026, 8, 11, tzinfo=UTC), "Action: record-score-event\nPlayer: ada@example.com\nDay: 2026-08-10\nPoints: nope\nReason: correction")
@@ -170,8 +170,8 @@ def test_manual_score_event_ignores_a_player_submission() -> None:
 
     result = process_manual_score_event_emails(
         ProcessManualScoreEventEmailsConfig(
-            sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",),
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            sender="sender@example.com", organizer_emails=("organizer@example.com",),
+            state_store=state,
         ),
         fetch_messages=lambda _query: [submission],
         send_message=lambda message: sent.append(message) or "response",
@@ -193,8 +193,8 @@ def test_manual_score_event_ignores_automated_organizer_outcomes() -> None:
 
     result = process_manual_score_event_emails(
         ProcessManualScoreEventEmailsConfig(
-            sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",),
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            sender="sender@example.com", organizer_emails=("organizer@example.com",),
+            state_store=state,
         ),
         fetch_messages=lambda _query: [outcome],
         send_message=lambda _message: "response",
@@ -214,8 +214,8 @@ def test_manual_score_event_ignores_question_subjects() -> None:
 
     result = process_manual_score_event_emails(
         ProcessManualScoreEventEmailsConfig(
-            sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",),
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            sender="sender@example.com", organizer_emails=("organizer@example.com",),
+            state_store=state,
         ),
         fetch_messages=lambda _query: [question],
         send_message=lambda _message: "response",
@@ -241,7 +241,7 @@ def test_manual_score_event_commits_instruction_event_and_outcome_before_deliver
         return "outcome"
 
     result = process_manual_score_event_emails(
-        ProcessManualScoreEventEmailsConfig(sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",), oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state),
+        ProcessManualScoreEventEmailsConfig(sender="sender@example.com", organizer_emails=("organizer@example.com",), state_store=state),
         fetch_messages=lambda _query: [message], send_message=send, mark_message_handled=handled.append,
     )
 
@@ -256,7 +256,7 @@ def test_duplicate_manual_score_event_reuses_its_committed_outcome_intent() -> N
     game_day = date(2026, 8, 10)
     state.publish_game(Game(new_id(), series.id, game_day, GAME_PENDING, "manual", datetime(2026, 8, 11, tzinfo=UTC), datetime(2026, 8, 11, tzinfo=UTC), datetime(2026, 8, 11, tzinfo=UTC), correct_option="A"))
     message = ParsedEmailMessage("instruction", "thread", "organizer@example.com", "Correction", datetime(2026, 8, 11, tzinfo=UTC), "Action: record-score-event\nPlayer: ada@example.com\nDay: 2026-08-10\nPoints: 2\nReason: correction")
-    config = ProcessManualScoreEventEmailsConfig(sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",), oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state)
+    config = ProcessManualScoreEventEmailsConfig(sender="sender@example.com", organizer_emails=("organizer@example.com",), state_store=state)
     sent: list[EmailMessage] = []
 
     def send(outgoing: EmailMessage) -> str:
@@ -282,10 +282,6 @@ def test_scoring_reports_a_missing_game_with_a_dedicated_error() -> None:
                 game_date=date(2026, 8, 7),
                 sender="organizer@example.com",
                 organizer="organizer@example.com",
-                gmail_user="organizer@example.com",
-                oauth_client_id="client",
-                oauth_client_secret="secret",
-                oauth_refresh_token="token",
                 state_store=InMemoryAdapter(),
                 dry_run=True,
             )
@@ -308,8 +304,7 @@ def test_scoring_retains_late_and_superseded_submissions_but_events_link_only_se
     result = score_responses(
         ScoreResponsesConfig(
             scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com",
-            organizer="organizer@example.com", gmail_user="organizer@example.com", oauth_client_id="client",
-            oauth_client_secret="secret", oauth_refresh_token="token", state_store=state, dry_run=True,
+            organizer="organizer@example.com", state_store=state, dry_run=True,
         ),
         fetch_messages=lambda _query: [
             ParsedEmailMessage("first", "thread", "ada@example.com", "QOTD - 08-10-26", datetime(2026, 8, 10, 18, tzinfo=UTC), "B"),
@@ -373,8 +368,7 @@ def test_scoring_a_game_twice_does_not_duplicate_automatic_score_events() -> Non
     state.set_answer(replace(game, correct_option="A", answer_source_url="https://example.com"))
     reply = ParsedEmailMessage("reply", "thread", "ada@example.com", "QOTD - 08-10-26", datetime(2026, 8, 10, 18, tzinfo=UTC), "A")
     config = ScoreResponsesConfig(
-        scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com",
-        gmail_user="organizer@example.com", oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+        scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com", 
         state_store=state, dry_run=True,
     )
 
@@ -396,8 +390,7 @@ def test_successful_scoring_commits_one_pending_organizer_update_intent() -> Non
 
     result = score_responses(
         ScoreResponsesConfig(
-            scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com",
-            gmail_user="organizer@example.com", oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+            scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com", 
             state_store=state, dry_run=True,
         ),
         fetch_messages=lambda _query: [],
@@ -423,8 +416,8 @@ def test_automated_publication_rolls_forward_only_a_scored_game() -> None:
 
     unscored = send_question(
         SendQuestionConfig(
-            game_date=date(2026, 8, 11), sender="organizer@example.com", gmail_user="organizer@example.com",
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            game_date=date(2026, 8, 11), sender="organizer@example.com", 
+            state_store=state,
             google_group_email="players@example.com", dry_run=True,
         ),
         fetch_messages=lambda _query: [],
@@ -434,8 +427,8 @@ def test_automated_publication_rolls_forward_only_a_scored_game() -> None:
     state.score_game(replace(game, scored_at=datetime(2026, 8, 11, tzinfo=UTC)))
     scored = send_question(
         SendQuestionConfig(
-            game_date=date(2026, 8, 12), sender="organizer@example.com", gmail_user="organizer@example.com",
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            game_date=date(2026, 8, 12), sender="organizer@example.com", 
+            state_store=state,
             google_group_email="players@example.com", dry_run=True,
         ),
         fetch_messages=lambda _query: [],
@@ -464,8 +457,7 @@ def test_next_player_email_recaps_prior_game_point_earners_with_nicknames() -> N
     score_responses(
         ScoreResponsesConfig(
             scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com",
-            organizer="organizer@example.com", gmail_user="organizer@example.com", oauth_client_id="client",
-            oauth_client_secret="secret", oauth_refresh_token="token", state_store=state, dry_run=True,
+            organizer="organizer@example.com", state_store=state, dry_run=True,
         ),
         fetch_messages=lambda _query: [
             ParsedEmailMessage("ada-reply", "thread", "ada@example.com", "QOTD - 08-10-26", datetime(2026, 8, 10, 18, tzinfo=UTC), "A"),
@@ -475,8 +467,8 @@ def test_next_player_email_recaps_prior_game_point_earners_with_nicknames() -> N
 
     result = send_question(
         SendQuestionConfig(
-            game_date=date(2026, 8, 11), sender="organizer@example.com", gmail_user="organizer@example.com",
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            game_date=date(2026, 8, 11), sender="organizer@example.com", 
+            state_store=state,
             google_group_email="players@example.com", dry_run=True,
         ),
         fetch_messages=lambda _query: [],
@@ -503,8 +495,7 @@ def test_automatic_scoring_preserves_an_existing_manual_score_event() -> None:
 
     score_responses(
         ScoreResponsesConfig(
-            scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com",
-            gmail_user="organizer@example.com", oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+            scoring_date=date(2026, 8, 11), game_date=game_day, sender="organizer@example.com", organizer="organizer@example.com", 
             state_store=state, dry_run=True,
         ),
         fetch_messages=lambda _query: [ParsedEmailMessage("reply", "thread", "ada@example.com", "QOTD - 08-10-26", datetime(2026, 8, 10, 18, tzinfo=UTC), "A")],
@@ -520,10 +511,6 @@ def test_automated_publication_uses_canonical_state() -> None:
         SendQuestionConfig(
             game_date=game_day,
             sender="organizer@example.com",
-            gmail_user="organizer@example.com",
-            oauth_client_id="client",
-            oauth_client_secret="secret",
-            oauth_refresh_token="token",
             google_group_email="players@example.com",
             state_store=state,
             question_generator=lambda day, _state: Question(
@@ -545,8 +532,8 @@ def test_automated_publication_uses_canonical_state() -> None:
 def _publication_config(state: InMemoryAdapter) -> SendQuestionConfig:
     game_day = date(2026, 8, 10)
     return SendQuestionConfig(
-        game_date=game_day, sender="organizer@example.com", gmail_user="organizer@example.com",
-        oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+        game_date=game_day, sender="organizer@example.com", 
+        
         google_group_email="players@example.com", state_store=state,
         question_generator=lambda day, _state: Question(
             game_date=day.isoformat(), prompt="Question?", options={"A": "One", "B": "Two", "C": "Three", "D": "Four"},
@@ -649,8 +636,8 @@ def test_missing_answer_creates_one_organizer_intent_without_score_events() -> N
 
     config = ScoreResponsesConfig(
         scoring_date=date(2026, 8, 11), game_date=game_day,
-        sender="organizer@example.com", organizer="organizer@example.com", gmail_user="organizer@example.com",
-        oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+        sender="organizer@example.com", organizer="organizer@example.com", 
+        
         state_store=state, dry_run=True,
     )
     first = score_responses(config)
@@ -677,8 +664,8 @@ def test_manual_question_publication_uses_the_pending_answer() -> None:
 
     result = send_question(
         SendQuestionConfig(
-            game_date=game_day, sender="organizer@example.com", gmail_user="organizer@example.com",
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token", state_store=state,
+            game_date=game_day, sender="organizer@example.com", 
+            state_store=state,
         ),
         fetch_messages=lambda _query: [
             ParsedEmailMessage(
@@ -716,8 +703,8 @@ def test_manual_scoring_succeeds_after_an_organizer_sets_the_missing_answer() ->
     result = score_responses(
         ScoreResponsesConfig(
             scoring_date=date(2026, 8, 11), game_date=game_day,
-            sender="organizer@example.com", organizer="organizer@example.com", gmail_user="organizer@example.com",
-            oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+            sender="organizer@example.com", organizer="organizer@example.com", 
+            
             state_store=state, dry_run=True,
         ),
         fetch_messages=lambda _query: [],

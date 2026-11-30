@@ -177,11 +177,7 @@ def test_legacy_answer_action_is_discovered_and_durably_rejected() -> None:
     result = process_set_answer_emails(
         ProcessSetAnswerEmailsConfig(
             sender="sender@example.com",
-            gmail_user="sender@example.com",
             organizer_emails=("organizer@example.com",),
-            oauth_client_id="client-id",
-            oauth_client_secret="client-secret",
-            oauth_refresh_token="refresh-token",
             state_store=state,
             dry_run=True,
         ),
@@ -200,8 +196,8 @@ def test_answer_processing_ignores_automated_organizer_outcomes() -> None:
 
     result = process_set_answer_emails(
         ProcessSetAnswerEmailsConfig(
-            sender="sender@example.com", gmail_user="sender@example.com", organizer_emails=("organizer@example.com",),
-            oauth_client_id="client-id", oauth_client_secret="client-secret", oauth_refresh_token="refresh-token",
+            sender="sender@example.com", organizer_emails=("organizer@example.com",),
+            
             state_store=state,
         ),
         fetch_messages=lambda _query: [
