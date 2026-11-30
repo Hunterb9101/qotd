@@ -61,3 +61,23 @@ dataset; the investigator can run queries but cannot write tables.
 | `roles/bigquery.resourceViewer` | project (`INFORMATION_SCHEMA.JOBS` and failed jobs' parameters, which hold the masked provider errors) |
 | `roles/bigquery.dataViewer` | dataset `qotd` only |
 | `roles/iam.workloadIdentityUser` | on the service account, for this repository's GitHub principal set |
+
+```sh
+P=question-of-the-day-501919
+V=qotd-verifier@$P.iam.gserviceaccount.com
+gcloud iam service-accounts create qotd-verifier --project=$P \
+  --display-name="QOTD health check (read-only)"
+for role in roles/run.viewer roles/logging.viewer roles/monitoring.viewer \
+  roles/cloudscheduler.viewer roles/bigquery.jobUser roles/bigquery.resourceViewer; do
+  gcloud projects add-iam-policy-binding $P --condition=None \
+    --member=serviceAccount:$V --role=$role
+done
+bq add-iam-policy-binding --member=serviceAccount:$V \
+  --role=roles/bigquery.dataViewer "$P:qotd"
+gcloud iam service-accounts add-iam-policy-binding $V --project=$P \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/422561334316/locations/global/workloadIdentityPools/github/attribute.repository/Hunterb9101/qotd"
+```
+
+A new service account can take a minute to propagate; rerun a binding that
+reports it does not exist.
