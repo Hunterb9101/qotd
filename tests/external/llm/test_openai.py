@@ -167,6 +167,7 @@ class OpenAILLMClientTests(unittest.TestCase):
                     usecase_run_id="publish-run",
                 )
 
+    @pytest.mark.behavior("ai-call-usage")
     def test_create_structured_response_records_provider_failure(self) -> None:
         state = InMemoryAdapter()
         client = FakeOpenAIClient(RuntimeError("provider unavailable"))

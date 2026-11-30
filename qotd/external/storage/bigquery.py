@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib
 import json
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
-from typing import Any
+from datetime import UTC, date, datetime
+from typing import Any, get_type_hints
 
 from qotd.external.auth.gcp import build_oauth_credentials
 from qotd.domain.canonical import (
@@ -27,6 +27,22 @@ from qotd.external.storage.canonical import CanonicalState
 
 BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"
 MAX_TRANSACTION_ATTEMPTS = 3
+_NULL_PARAMETER_TYPES = {int: "INT64", bool: "BOOL", datetime: "TIMESTAMP", date: "DATE"}
+
+
+def _declared_null_parameter_types(record_type: type) -> dict[str, str]:
+    """Map each optional non-string record field to the BigQuery type of its NULL value."""
+
+    null_types: dict[str, str] = {}
+    for name, hint in get_type_hints(record_type).items():
+        for declared in getattr(hint, "__args__", (hint,)):
+            if declared in _NULL_PARAMETER_TYPES:
+                null_types[name] = _NULL_PARAMETER_TYPES[declared]
+                break
+    return null_types
+
+
+_AI_CALL_NULL_PARAMETER_TYPES = _declared_null_parameter_types(AICall)
 
 
 class BQAdapter(CanonicalState):
@@ -126,8 +142,13 @@ class BQAdapter(CanonicalState):
         message = str(error).lower()
         return "concurrent update" in message or "transaction" in message and "cancel" in message
 
-    def _parameters(self, values: dict[str, Any]) -> list[Any]:
-        """Build typed BigQuery parameters without interpolating input values."""
+    def _parameters(self, values: dict[str, Any], null_types: dict[str, str] | None = None) -> list[Any]:
+        """Build typed BigQuery parameters without interpolating input values.
+
+        A NULL parameter must carry its column's type: BigQuery will not insert a
+        NULL STRING into an INT64 column. ``null_types`` supplies declared types
+        for NULL values that the parameter name cannot imply.
+        """
 
         bigquery = importlib.import_module("google.cloud.bigquery")
         parameters: list[Any] = []
@@ -135,6 +156,8 @@ class BQAdapter(CanonicalState):
             if isinstance(value, dict):
                 value = json.dumps(value)
                 parameter_type = "STRING"
+            elif value is None and null_types and name in null_types:
+                parameter_type = null_types[name]
             elif value is None:
                 parameter_type = "TIMESTAMP" if name.endswith("_at") else "STRING"
             elif isinstance(value, bool):
@@ -201,7 +224,7 @@ class BQAdapter(CanonicalState):
             INSERT INTO `{self.table('ai_calls')}` ({', '.join(fields)})
             VALUES ({value_expressions});
             """,
-            self._parameters(values),
+            self._parameters(values, _AI_CALL_NULL_PARAMETER_TYPES),
         )
         return ai_call
 
