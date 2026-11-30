@@ -8,3 +8,9 @@ Feature: Record AI Call token usage
     When QOTD records the resulting AI Call
     Then it records whole-number token usage
     And the successful response remains available to the publication workflow
+
+  Scenario: Provider call fails without returning usage
+    Given an AI provider request fails before returning token usage
+    When QOTD records the failed AI Call
+    Then it records the failure with empty token usage
+    And the provider's original error is reported by the publication workflow

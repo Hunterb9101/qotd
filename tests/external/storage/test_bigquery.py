@@ -15,7 +15,7 @@ import pytest
 
 from datetime import UTC, date, datetime
 
-from qotd.domain.canonical import GAME_PENDING, GAME_PUBLISHED, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, PUBLICATION_AUTOMATED, SCORE_EVENT_AUTOMATIC, SCORE_EVENT_MANUAL, Game, OrganizerInstruction, OutboundMessage, Player, ScoreEvent, Series, Submission, new_id
+from qotd.domain.canonical import AICall, GAME_PENDING, GAME_PUBLISHED, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, PUBLICATION_AUTOMATED, SCORE_EVENT_AUTOMATIC, SCORE_EVENT_MANUAL, Game, OrganizerInstruction, OutboundMessage, Player, ScoreEvent, Series, Submission, new_id
 from qotd.external.storage.bigquery import BQAdapter, MAX_TRANSACTION_ATTEMPTS, build_bigquery_state_store
 from qotd.provision import provision_canonical_state
 
@@ -166,6 +166,15 @@ def _dry_run_state() -> DryRunBQAdapter:
     return DryRunBQAdapter(project_id=state.project_id, dataset=state.dataset, client=state.client)
 
 
+def _ai_call(now: datetime, **overrides: Any) -> AICall:
+    values: dict[str, Any] = {
+        "id": new_id(), "use_case": "publish_question", "prompt": "dry_run", "usecase_run_id": "dry-run",
+        "provider": "openai", "model": "dry-run-model", "request": {"model": "dry-run-model"},
+        "status": "succeeded", "started_at": now, "completed_at": now, "latency_ms": 5,
+    }
+    return AICall(**{**values, **overrides})
+
+
 @pytest.mark.intg
 def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
     """Use BigQuery's parser for every canonical read and write path without DML."""
@@ -213,6 +222,8 @@ def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
     state.record_manual_score_event_instruction(player=player, instruction=instruction, event=manual_event, outbound_message=outbound)
     state.record_outbound_message(outbound)
     state.reconcile_outbound_message(idempotency_key=outbound.idempotency_key, source_message_key="dry-run-sent", sent_at=now)
+    state.record_ai_call(_ai_call(now, status="succeeded", input_tokens=101, cached_input_tokens=40, output_tokens=22, total_tokens=123, web_search_calls=1))
+    state.record_ai_call(_ai_call(now, status="failed", error_type="RateLimitError", error_message="insufficient_quota"))
     assert state.find_organizer_instruction(source_message_key=instruction.source_message_key) is None
     assert state.find_game(day=game.day) is None
     assert state.find_latest_answered_game_before(day=game.day) is None
@@ -447,6 +458,25 @@ def test_parameters_preserve_timestamp_type_for_null_timestamp_fields() -> None:
         ("sent_at", "TIMESTAMP", None),
         ("source_message_key", "STRING", None),
     ]
+
+
+@pytest.mark.behavior("ai-call-usage")
+def test_record_ai_call_types_missing_usage_as_integer_nulls() -> None:
+    client = FakeClient([[]])
+    adapter = BQAdapter(project_id="project-id", dataset="qotd", client=client)
+    fake_bigquery = SimpleNamespace(QueryJobConfig=lambda **kwargs: kwargs, ScalarQueryParameter=FakeScalarQueryParameter)
+    now = datetime(2026, 11, 2, 19, tzinfo=UTC)
+    failed_call = _ai_call(now, status="failed", error_type="RateLimitError", error_message="insufficient_quota", latency_ms=None)
+
+    with patch("qotd.external.storage.bigquery.importlib.import_module", return_value=fake_bigquery):
+        adapter.record_ai_call(failed_call)
+
+    parameter_types = {parameter.name: parameter.parameter_type for parameter in client.calls[0][1]["query_parameters"]}
+    assert {
+        name: parameter_types[name]
+        for name in ("latency_ms", "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens", "web_search_calls")
+    } == dict.fromkeys(("latency_ms", "input_tokens", "cached_input_tokens", "output_tokens", "total_tokens", "web_search_calls"), "INT64")
+    assert (parameter_types["error_type"], parameter_types["provider_request_id"]) == ("STRING", "STRING")
 
 
 def test_create_or_find_series_reads_the_committed_row_when_a_transaction_returns_no_rows() -> None:

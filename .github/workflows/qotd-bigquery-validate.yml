@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  # Dry runs never write, so validating proposed SQL against the production
+  # schema before merge catches type and schema drift ahead of deployment.
+  pull_request:
   workflow_dispatch:
 
 permissions:
