@@ -6,7 +6,7 @@ import pytest
 
 from qotd.domain.canonical import GAME_PENDING, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, Game, OrganizerInstruction, ScoreEvent, Submission, gmail_message_key, new_id
 from qotd.domain.models import Question
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.usecases.handle_answer import apply_answer_instruction
 from qotd.usecases.transition_game import ScoreGameTransition, score_game_transition
 from qotd.usecases.publish_game import publish_manual_game

@@ -20,13 +20,10 @@ from qotd.domain.canonical import (
 )
 from qotd.domain.dates import QUESTION_SUBJECT_PREFIX, monthly_series
 from qotd.domain.models import ManualScoreEvent, ScoreboardLine
-from qotd.external.email.core import (
-    MANUAL_SCORE_EVENT_RESULT_SUBJECT,
-    ORGANIZER_OUTCOME_SUBJECTS,
-    ParsedEmailMessage,
-)
+from qotd.presentation.emails import MANUAL_SCORE_EVENT_RESULT_SUBJECT, ORGANIZER_OUTCOME_SUBJECTS
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.email.runtime import build_organizer_email, mark_gmail_message_read, search_messages, send_gmail_message
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 from qotd.usecases.record_score_event import ManualScoreEventRequest, record_score_event
 from qotd.usecases.parse_organizer_instruction import QUOTED_HISTORY_PREFIXES, parse_organizer_instruction_payload
 from qotd.usecases.deliver_outbound_message import deliver_outbound_message

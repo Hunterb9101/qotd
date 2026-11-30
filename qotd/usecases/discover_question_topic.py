@@ -11,9 +11,9 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict
 
 from qotd.domain.models import QuestionTopic
-from qotd.external.llm.core import LLMClient
+from qotd.usecases.ports import LLMClient
 from qotd.domain.canonical import new_id
-from qotd.external.web_search.core import (
+from qotd.usecases.ports import (
     WebSearchClient,
     WebSearchResult,
     is_valid_web_search_result,

@@ -5,7 +5,7 @@ from qotd.domain.models import Question
 from qotd.usecases.handle_answer import apply_answer_instruction
 from qotd.usecases.publish_game import publish_automated_game, publish_manual_game
 from qotd.usecases.check_manual_question import check_manual_question
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
 
 

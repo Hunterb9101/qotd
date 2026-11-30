@@ -9,8 +9,8 @@ from typing import Callable
 from qotd.domain.dates import question_subject
 from qotd.domain.canonical import GAME_PENDING, OUTBOUND_SENT, Game, OutboundMessage, gmail_message_key, new_id
 from qotd.domain.models import Question, StoredQuestion
-from qotd.external.email.core import ParsedEmailMessage
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import ParsedEmailMessage
+from qotd.usecases.ports import CanonicalState
 from qotd.usecases.publish_game import publish_manual_game
 
 

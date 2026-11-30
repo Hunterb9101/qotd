@@ -31,10 +31,10 @@ from qotd.domain.scoring import (
     parse_iso_datetime,
     select_latest_eligible_replies,
 )
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.email.runtime import GmailAdapter, build_organizer_update_body, search_messages, send_gmail_message
-from qotd.external.llm.core import LLMClient
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import LLMClient
+from qotd.usecases.ports import CanonicalState
 from qotd.usecases.get_question_history import load_question_for_game_date
 from qotd.usecases.deliver_outbound_message import deliver_outbound_message
 

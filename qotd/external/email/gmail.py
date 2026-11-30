@@ -16,7 +16,7 @@ from typing import Any
 from qotd.domain.contacts import normalize_email_addresses
 from qotd.domain.models import SubmissionCandidate
 from qotd.external.auth.gcp import build_oauth_credentials
-from qotd.external.email.core import EmailClient, ParsedEmailMessage
+from qotd.usecases.ports import EmailClient, ParsedEmailMessage
 
 
 GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"

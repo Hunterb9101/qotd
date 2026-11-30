@@ -6,7 +6,7 @@ from datetime import date
 
 from qotd.domain.canonical import Game
 from qotd.domain.models import StoredQuestion
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 class MissingQuestionError(RuntimeError):

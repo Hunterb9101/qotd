@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from qotd.domain.canonical import SCORE_EVENT_MANUAL, OrganizerInstruction, Player, ScoreEvent, new_id
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 @dataclass(frozen=True)

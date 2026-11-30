@@ -8,8 +8,8 @@ from email.message import EmailMessage
 
 from qotd.domain.canonical import OUTBOUND_PENDING, OUTBOUND_SENT, OutboundMessage, gmail_message_key
 from qotd.domain.clock import Clock, SystemClock
-from qotd.external.email.core import ParsedEmailMessage
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import ParsedEmailMessage
+from qotd.usecases.ports import CanonicalState
 
 
 MessageFetcher = Callable[[str], list[ParsedEmailMessage]]

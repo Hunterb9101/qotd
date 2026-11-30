@@ -1,9 +1,21 @@
-"""Intent-level storage contract for canonical QOTD state."""
+"""Ports: the contracts use cases depend on and adapters implement.
+
+Use cases import only these contracts, never a concrete adapter. Adapters in
+``qotd.external`` implement them, and ``qotd.cli`` wires the two together.
+"""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime
+from email.message import EmailMessage
+from pathlib import Path
+from typing import Any, Protocol, TypeVar
+from urllib.parse import urlparse
+
+from pydantic import BaseModel
 
 from qotd.domain.canonical import (
     AICall,
@@ -17,6 +29,8 @@ from qotd.domain.canonical import (
     Submission,
 )
 
+
+# Canonical state ------------------------------------------------------------
 
 class CanonicalState(ABC):
     """Persistent operations required by the canonical Game lifecycle."""
@@ -125,3 +139,92 @@ class CanonicalState(ABC):
 
     @abstractmethod
     def read_scoreboard(self, *, series_id: str) -> tuple[ScoreboardEntry, ...]: ...
+
+
+# Email ----------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ParsedEmailMessage:
+    """Normalized email message data."""
+
+    message_id: str
+    thread_id: str
+    sender_email: str
+    subject: str
+    sent_at: datetime | None
+    body_text: str
+
+
+class EmailClient(ABC):
+    """Client interface for sending and receiving email messages."""
+
+    @abstractmethod
+    def send_message(self, message: EmailMessage, *, user_id: str) -> str:
+        """Send one email message and return the provider message id."""
+
+    @abstractmethod
+    def read_message(self, message: Any) -> ParsedEmailMessage:
+        """Read one provider message into normalized email data."""
+
+    @abstractmethod
+    def search_messages(self, *, user_id: str, query: str, max_results: int = 100) -> list[ParsedEmailMessage]:
+        """Search provider messages and return normalized email data."""
+
+
+# Mailbox operations injected into use cases by the composition root.
+MessageFetcher = Callable[[str], list[ParsedEmailMessage]]
+MessageSender = Callable[[EmailMessage], str]
+MessageMarker = Callable[[str], None]
+
+
+# LLM ------------------------------------------------------------------------
+
+TResponse = TypeVar("TResponse", bound=BaseModel)
+
+
+class LLMClient(Protocol):
+    """Provider-neutral structured-output LLM client."""
+
+    def create_structured_response(
+        self,
+        *,
+        prompt_path: Path,
+        payload: dict[str, Any],
+        response_model: type[TResponse],
+        schema_name: str,
+        max_output_tokens: int,
+        tools: tuple[dict[str, Any], ...] = (),
+        use_case: str,
+        usecase_run_id: str,
+    ) -> TResponse:
+        """Return validated structured output from an LLM provider."""
+
+
+# Web search -----------------------------------------------------------------
+
+@dataclass(frozen=True)
+class WebSearchResult:
+    """One web-search result containing evidence usable for research."""
+
+    title: str
+    url: str
+    snippet: str
+
+
+def is_valid_web_search_result(result: WebSearchResult) -> bool:
+    """Return whether a result contains usable HTTP(S) evidence."""
+
+    parsed = urlparse(result.url)
+    return bool(
+        result.title.strip()
+        and result.snippet.strip()
+        and parsed.scheme in {"http", "https"}
+        and parsed.netloc
+    )
+
+
+class WebSearchClient(Protocol):
+    """Search provider used by researched question generation."""
+
+    def search(self, query: str, *, limit: int = 5) -> tuple[WebSearchResult, ...]:
+        """Return deterministic, provider-normalized search results."""

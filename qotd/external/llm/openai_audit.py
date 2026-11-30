@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from qotd.domain.canonical import AICall, new_id
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 def record_openai_ai_call(

@@ -16,9 +16,9 @@ from qotd.domain.categories import QUESTION_CATEGORIES
 from qotd.domain.generator import shuffle_answer_options
 from qotd.domain.models import GeneratedQuestionCandidate, Question, QuestionTopic
 from qotd.domain.validation import validate_question
-from qotd.external.llm.core import LLMClient
+from qotd.usecases.ports import LLMClient
 from qotd.domain.canonical import new_id
-from qotd.external.web_search.core import (
+from qotd.usecases.ports import (
     WebSearchClient,
     WebSearchResult,
     is_valid_web_search_result,

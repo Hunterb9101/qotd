@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from qotd.domain.models import ScoreboardLine
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 @dataclass(frozen=True)

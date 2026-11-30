@@ -6,7 +6,7 @@ import pytest
 
 from qotd.domain.canonical import gmail_message_key
 from qotd.domain.models import Question
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
 from qotd.usecases.adjust_score import (
     ProcessManualScoreEventEmailsConfig,

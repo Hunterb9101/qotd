@@ -9,7 +9,7 @@ import pytest
 from qotd.domain.canonical import GAME_SCORED
 from qotd.domain.models import Question
 from qotd.domain.scoring import AnswerInterpretation
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
 from qotd.usecases.score_submissions import ScoreResponsesConfig, score_responses
 from qotd.usecases.send_question import SendQuestionConfig, send_question

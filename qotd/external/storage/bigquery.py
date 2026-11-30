@@ -22,7 +22,7 @@ from qotd.domain.canonical import (
     Submission,
     new_id,
 )
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"

@@ -8,7 +8,7 @@ from datetime import date, datetime
 from qotd.domain.canonical import GAME_PUBLISHED, PUBLICATION_AUTOMATED, PUBLICATION_MANUAL, Game, OutboundMessage, Series, new_id
 from qotd.domain.dates import answer_cutoff_at, next_scoring_day, question_subject
 from qotd.domain.models import Question
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 def publish_manual_game(

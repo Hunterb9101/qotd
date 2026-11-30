@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from qotd.domain.canonical import Game, OutboundMessage, ScoreEvent
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 @dataclass(frozen=True)

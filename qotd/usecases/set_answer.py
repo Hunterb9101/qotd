@@ -11,13 +11,10 @@ from urllib.parse import urlparse
 from qotd.domain.contacts import normalize_email_addresses
 from qotd.domain.canonical import OUTBOUND_PENDING, OutboundMessage, new_id
 from qotd.domain.models import OPTION_LABELS
-from qotd.external.email.core import (
-    ANSWER_INSTRUCTION_RESULT_SUBJECT,
-    ORGANIZER_OUTCOME_SUBJECTS,
-    ParsedEmailMessage,
-)
+from qotd.presentation.emails import ANSWER_INSTRUCTION_RESULT_SUBJECT, ORGANIZER_OUTCOME_SUBJECTS
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.email.runtime import build_organizer_email, mark_gmail_message_read, search_messages, send_gmail_message
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 from qotd.usecases.handle_answer import ANSWER_TEMPLATE_SOURCE_URL, apply_answer_instruction
 from qotd.usecases.parse_organizer_instruction import parse_organizer_instruction_payload
 from qotd.usecases.deliver_outbound_message import deliver_outbound_message

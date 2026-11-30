@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from qotd.domain.canonical import new_id
-from qotd.external.openai_audit import now, record_openai_ai_call
-from qotd.external.storage.canonical import CanonicalState
-from qotd.external.web_search.core import WebSearchResult
+from qotd.external.llm.openai_audit import now, record_openai_ai_call
+from qotd.usecases.ports import CanonicalState
+from qotd.usecases.ports import WebSearchResult
 
 
 @dataclass(frozen=True)

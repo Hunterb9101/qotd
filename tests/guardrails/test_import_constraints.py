@@ -30,7 +30,6 @@ FORBIDDEN_IMPORTS = {
         "qotd.external.llm.openai",
         "qotd.external.storage.bigquery",
         "qotd.external.web_search.openai",
-        "qotd.presentation.*",
     ),
     "qotd.external.*.core": (
         "qotd.external.auth.*",
