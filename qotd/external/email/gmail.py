@@ -55,10 +55,23 @@ def _is_quoted_header_block(line: str, following: list[str]) -> bool:
     )
 
 
+def _declared_charset(headers: object) -> str:
+    """Return the charset a Gmail payload part declares in its Content-Type, or utf-8."""
+
+    if not isinstance(headers, list):
+        return "utf-8"
+    for header in headers:
+        if isinstance(header, dict) and str(header.get("name", "")).lower() == "content-type":
+            message = EmailMessage()
+            message["Content-Type"] = str(header.get("value", ""))
+            return message.get_content_charset() or "utf-8"
+    return "utf-8"
+
+
 class _HTMLToText(HTMLParser):
     """Small HTML-to-text converter for Gmail message bodies."""
 
-    BLOCK_TAGS = {"br", "div", "p", "li", "tr", "table"}
+    BLOCK_TAGS = {"blockquote", "br", "div", "p", "li", "tr", "table"}
 
     def __init__(self) -> None:
         super().__init__()
@@ -377,7 +390,12 @@ class GmailAdapter(EmailClient):
         body = payload.get("body", {})
         data = body.get("data")
         if isinstance(data, str) and mime_type in {"text/plain", "text/html"}:
-            text = cls._urlsafe_b64decode(data).decode("utf-8", errors="replace")
+            raw = cls._urlsafe_b64decode(data)
+            charset = _declared_charset(payload.get("headers", []))
+            try:
+                text = raw.decode(charset, errors="replace")
+            except LookupError:
+                text = raw.decode("utf-8", errors="replace")
             if mime_type == "text/html":
                 parser = _HTMLToText()
                 parser.feed(text)
