@@ -124,6 +124,7 @@ deployer never acts as the default Compute service account, which holds
 | `qotd-deployer` | `roles/artifactregistry.writer` | `qotd` repository | Resolve and tag images |
 | `qotd-builder` | `roles/artifactregistry.writer` | `qotd` repository | Push the built image |
 | `qotd-builder` | `roles/storage.objectUser` | `<project>_cloudbuild` bucket | Read source, write build logs |
+| `qotd-builder` | `roles/storage.legacyBucketReader` | `<project>_cloudbuild` bucket | Cloud Build reads the user-specified logs bucket's metadata before starting |
 | `qotd-builder` | `roles/logging.logWriter` | project | Write build logs to Cloud Logging |
 
 The CD

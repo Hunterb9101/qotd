@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# The rollback test opens real BigQuery transactions in the shared CI dataset;
+# overlapping runs abort each other, so queue them instead.
+concurrency:
+  group: qotd-bigquery-validation
+  cancel-in-progress: false
+
 jobs:
   validate-bigquery-sql:
     runs-on: ubuntu-latest
@@ -19,6 +25,9 @@ jobs:
     env:
       QOTD_BIGQUERY_DRY_RUN_PROJECT: question-of-the-day-501919
       QOTD_BIGQUERY_DRY_RUN_DATASET: qotd
+      # Real (rolled-back) transactions never touch production tables.
+      QOTD_BIGQUERY_TEST_PROJECT: question-of-the-day-501919
+      QOTD_BIGQUERY_TEST_DATASET: qotd_ci_test
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
@@ -32,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Validate all BigQuery SQL without persistent DML
+      - name: Validate BigQuery SQL (dry run on production schema, rolled-back writes in CI dataset)
         run: >-
           python -m pytest -m intg tests/external/storage/test_bigquery.py
           -k 'dry_run_validates_every_canonical_state_query or rollback_validates_idempotent_submission_retry_identity'
