@@ -16,6 +16,12 @@ Feature: Separate a Player's reply from quoted history
     When QOTD reads the Submission
     Then the Submission text is "B"
 
+  Scenario: An HTML-only reply quotes the Question in a blockquote
+    Given a Player replies "B" in an HTML-only email
+    And the "On … wrote:" attribution is followed directly by the quoted Question in a blockquote
+    When QOTD reads the Submission
+    Then the Submission text is "B"
+
   Scenario: A Player's own line starts with "From:"
     Given a Player's reply contains a line starting with "From:" that is not followed by a quoted header block
     When QOTD reads the Submission
