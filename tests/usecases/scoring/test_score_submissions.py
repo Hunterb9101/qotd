@@ -11,7 +11,7 @@ import pytest
 from qotd.domain.models import StoredQuestion
 from qotd.external.llm.openai import build_openai_llm_client
 from qotd.external.storage.memory import InMemoryAdapter
-from qotd.usecases.score_submissions import LLMAnswerInterpreter
+from qotd.usecases.scoring._score_submissions import LLMAnswerInterpreter
 
 
 CASES_PATH = Path(__file__).with_name("answer_interpretation_cases.json")

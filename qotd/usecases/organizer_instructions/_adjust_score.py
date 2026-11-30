@@ -22,9 +22,9 @@ from qotd.presentation.emails import MANUAL_SCORE_EVENT_RESULT_SUBJECT, ORGANIZE
 from qotd.usecases.ports import MessageFetcher, MessageMarker, MessageSender, ParsedEmailMessage
 from qotd.presentation.emails import build_organizer_email
 from qotd.usecases.ports import CanonicalState
-from qotd.usecases.record_score_event import ManualScoreEventRequest, record_score_event
-from qotd.usecases.parse_organizer_instruction import QUOTED_HISTORY_PREFIXES, parse_organizer_instruction_payload
-from qotd.usecases.deliver_outbound_message import deliver_outbound_message
+from qotd.usecases.organizer_instructions._record_score_event import ManualScoreEventRequest, record_score_event
+from qotd.usecases.organizer_instructions._parse import QUOTED_HISTORY_PREFIXES, parse_organizer_instruction_payload
+from qotd.usecases.outbound.api import deliver_outbound_message
 
 
 @dataclass(frozen=True)

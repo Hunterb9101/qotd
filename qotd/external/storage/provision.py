@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 
-SQL_DIRECTORY = Path(__file__).parent.parent / "sql"
+SQL_DIRECTORY = Path(__file__).resolve().parents[3] / "sql"
 CANONICAL_SCHEMA = SQL_DIRECTORY / "001_canonical_state.sql"
 LEGACY_RESET = SQL_DIRECTORY / "002_reset_legacy_state.sql"
 _PROJECT_ID = re.compile(r"[a-z][a-z0-9-]{4,61}[a-z0-9]")

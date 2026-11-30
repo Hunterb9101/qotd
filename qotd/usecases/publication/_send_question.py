@@ -15,11 +15,11 @@ from qotd.domain.models import Question, StoredQuestion
 from qotd.domain.validation import validate_question
 from qotd.presentation.emails import build_player_email
 from qotd.usecases.ports import CanonicalState, MessageFetcher, MessageSender
-from qotd.usecases.check_manual_question import check_manual_question
-from qotd.usecases.publish_game import publish_automated_game
-from qotd.usecases.get_question_history import find_latest_scored_question_before, stored_question_from_game
-from qotd.usecases.get_score_history import PlayerResults, load_player_results
-from qotd.usecases.deliver_outbound_message import deliver_outbound_message
+from qotd.usecases.publication._check_manual_question import check_manual_question
+from qotd.usecases.publication._publish_game import publish_automated_game
+from qotd.usecases.history.api import find_latest_scored_question_before, stored_question_from_game
+from qotd.usecases.history.api import PlayerResults, load_player_results
+from qotd.usecases.outbound.api import deliver_outbound_message
 
 
 QuestionGeneratorForDate = Callable[[date, object], Question]

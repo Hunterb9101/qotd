@@ -10,7 +10,7 @@ from qotd.domain.canonical import GAME_PENDING, OUTBOUND_SENT, Game, OutboundMes
 from qotd.domain.models import Question, StoredQuestion
 from qotd.usecases.ports import MessageFetcher, ParsedEmailMessage
 from qotd.usecases.ports import CanonicalState
-from qotd.usecases.publish_game import publish_manual_game
+from qotd.usecases.publication._publish_game import publish_manual_game
 
 
 OPTION_LINE = re.compile(r"^([A-D])[).:]\s+(.+)$")

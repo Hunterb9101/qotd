@@ -8,12 +8,12 @@ from qotd.domain.canonical import gmail_message_key
 from qotd.domain.models import Question
 from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
-from qotd.usecases.adjust_score import (
+from qotd.usecases.organizer_instructions._adjust_score import (
     ProcessManualScoreEventEmailsConfig,
     process_manual_score_event_emails,
 )
-from qotd.usecases.publish_game import publish_automated_game
-from qotd.usecases.score_submissions import ScoreResponsesConfig, score_responses
+from qotd.usecases.publication._publish_game import publish_automated_game
+from qotd.usecases.scoring._score_submissions import ScoreResponsesConfig, score_responses
 from tests.acceptance.harness.mailbox import InMemoryMailbox
 
 

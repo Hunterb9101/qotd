@@ -7,10 +7,10 @@ from unittest.mock import patch
 
 import pytest
 
-from qotd.provision import provision_canonical_state, validate_target
+from qotd.external.storage.provision import provision_canonical_state, validate_target
 
 
-SQL_DIRECTORY = Path(__file__).parent.parent / "sql"
+SQL_DIRECTORY = Path(__file__).resolve().parents[3] / "sql"
 SQL = (SQL_DIRECTORY / "001_canonical_state.sql").read_text().lower()
 RESET_SQL_PATH = SQL_DIRECTORY / "002_reset_legacy_state.sql"
 RESET_SQL = RESET_SQL_PATH.read_text().lower() if RESET_SQL_PATH.exists() else None
@@ -146,7 +146,7 @@ def test_provision_validates_the_existing_target_then_applies_schema() -> None:
     client = FakeClient()
     fake_bigquery = SimpleNamespace(QueryJobConfig=lambda **kwargs: kwargs)
 
-    with patch("qotd.provision.importlib.import_module", return_value=fake_bigquery):
+    with patch("qotd.external.storage.provision.importlib.import_module", return_value=fake_bigquery):
         provision_canonical_state(client=client, project_id="valid-project", dataset="qotd")
 
     assert len(client.queries) == 1
@@ -163,7 +163,7 @@ def test_reset_applies_a_standalone_scoped_reset_and_canonical_schema() -> None:
     client = FakeClient()
     fake_bigquery = SimpleNamespace(QueryJobConfig=lambda **kwargs: kwargs)
 
-    with patch("qotd.provision.importlib.import_module", return_value=fake_bigquery):
+    with patch("qotd.external.storage.provision.importlib.import_module", return_value=fake_bigquery):
         provision_canonical_state(
             client=client,
             project_id="valid-project",

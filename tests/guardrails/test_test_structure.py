@@ -31,6 +31,11 @@ def _source_path_for_test(test_path: Path) -> Path:
     return PACKAGE_ROOT / relative_path.parent / module_name
 
 
+def _private_source_path(source_path: Path) -> Path:
+    """A test named for ``name.py`` may also exercise the private ``_name.py``."""
+    return source_path.with_name(f"_{source_path.name}")
+
+
 def test_tests_mirror_package_structure() -> None:
     """Every test module must sit beside the package path it exercises."""
     misplaced_tests = []
@@ -38,7 +43,7 @@ def test_tests_mirror_package_structure() -> None:
         if _is_ignored(test_path):
             continue
         expected_source = _source_path_for_test(test_path)
-        if not expected_source.is_file():
+        if not (expected_source.is_file() or _private_source_path(expected_source).is_file()):
             misplaced_tests.append(
                 f"{test_path.relative_to(PROJECT_ROOT)} -> expected {expected_source.relative_to(PROJECT_ROOT)}"
             )

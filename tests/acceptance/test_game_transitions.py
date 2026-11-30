@@ -7,19 +7,18 @@ import pytest
 from qotd.domain.canonical import GAME_PENDING, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, Game, OrganizerInstruction, ScoreEvent, Submission, gmail_message_key, new_id
 from qotd.domain.models import Question
 from qotd.usecases.ports import ParsedEmailMessage
-from qotd.usecases.handle_answer import apply_answer_instruction
-from qotd.usecases.transition_game import ScoreGameTransition, score_game_transition
-from qotd.usecases.publish_game import publish_manual_game
-from qotd.usecases.get_question_history import MissingQuestionError
-from qotd.usecases.score_submissions import ScoreResponsesConfig, score_responses
-from qotd.usecases.record_score_event import ManualScoreEventRequest, record_score_event
-from qotd.usecases.adjust_score import (
+from qotd.usecases.organizer_instructions._handle_answer import apply_answer_instruction
+from qotd.usecases.publication._publish_game import publish_manual_game
+from qotd.usecases.history._question_history import MissingQuestionError
+from qotd.usecases.scoring._score_submissions import ScoreResponsesConfig, score_responses
+from qotd.usecases.organizer_instructions._record_score_event import ManualScoreEventRequest, record_score_event
+from qotd.usecases.organizer_instructions._adjust_score import (
     ManualScoreEventConfig,
     ProcessManualScoreEventEmailsConfig,
     process_manual_score_event_emails,
     record_manual_score_event,
 )
-from qotd.usecases.send_question import SendQuestionConfig, send_question
+from qotd.usecases.publication._send_question import SendQuestionConfig, send_question
 from qotd.external.storage.memory import InMemoryAdapter
 
 
@@ -34,15 +33,12 @@ def test_transition_game_writes_events_and_marks_the_published_game_scored() -> 
     submission = state.record_submission(
         Submission(new_id(), "submission", game.id, player.id, "A", game.deadline_at - timedelta(minutes=1), True, now, now)
     )
-    scored = score_game_transition(
-        state=state,
-        transition=ScoreGameTransition(
-            game=replace(game, scored_at=now),
-            score_events=(
-                ScoreEvent(
-                    new_id(), "automatic-event", player.id, series.id, "automatic", 1, now,
-                    game_id=game.id, submission_id=submission.id,
-                ),
+    scored = state.score_game(
+        replace(game, scored_at=now),
+        score_events=(
+            ScoreEvent(
+                new_id(), "automatic-event", player.id, series.id, "automatic", 1, now,
+                game_id=game.id, submission_id=submission.id,
             ),
         ),
     )
@@ -60,12 +56,9 @@ def test_failed_scoring_transition_persists_neither_events_nor_scored_game() -> 
     player = state.create_or_find_player(email="ada@example.com")
 
     with pytest.raises(ValueError, match="published"):
-        score_game_transition(
-            state=state,
-            transition=ScoreGameTransition(
-                game=replace(game, scored_at=now),
-                score_events=(ScoreEvent(new_id(), "event", player.id, series.id, "automatic", 1, now, game_id=game.id),),
-            ),
+        state.score_game(
+            replace(game, scored_at=now),
+            score_events=(ScoreEvent(new_id(), "event", player.id, series.id, "automatic", 1, now, game_id=game.id),),
         )
 
     assert state.find_game(day=game.day).status == GAME_PENDING  # type: ignore[union-attr]
@@ -82,12 +75,9 @@ def test_scoring_rejects_an_automatic_event_without_an_eligible_submission() -> 
     player = state.create_or_find_player(email="ada@example.com")
 
     with pytest.raises(ValueError, match="selected eligible"):
-        score_game_transition(
-            state=state,
-            transition=ScoreGameTransition(
-                game=replace(game, scored_at=now),
-                score_events=(ScoreEvent(new_id(), "invalid", player.id, series.id, "automatic", 1, now, game_id=game.id),),
-            ),
+        state.score_game(
+            replace(game, scored_at=now),
+            score_events=(ScoreEvent(new_id(), "invalid", player.id, series.id, "automatic", 1, now, game_id=game.id),),
         )
 
     assert state.find_game(day=game.day).status != GAME_SCORED  # type: ignore[union-attr]

@@ -1,6 +1,6 @@
 import pytest
 
-from qotd.usecases.parse_organizer_instruction import parse_organizer_instruction_payload
+from qotd.usecases.organizer_instructions._parse import parse_organizer_instruction_payload
 
 
 def test_parse_organizer_instruction_reads_only_the_initial_contiguous_block() -> None:

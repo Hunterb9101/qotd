@@ -14,23 +14,23 @@ from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.llm.openai import build_openai_llm_client
 from qotd.external.storage.bigquery import build_bigquery_state_store
 from qotd.external.email.gmail import mark_gmail_message_read, search_messages, send_gmail_message
-from qotd.usecases.set_answer import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
-from qotd.usecases.adjust_score import (
+from qotd.usecases.organizer_instructions.api import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
+from qotd.usecases.organizer_instructions.api import (
     ManualScoreEventConfig,
     ProcessManualScoreEventEmailsConfig,
     process_manual_score_event_emails,
     record_manual_score_event,
 )
-from qotd.usecases.score_submissions import (
+from qotd.usecases.scoring.api import (
     LLMAnswerInterpreter,
     ScoreResponsesConfig,
     collect_submissions_for_day,
     score_responses,
 )
-from qotd.usecases.get_question_history import MissingQuestionError
-from qotd.usecases.send_question import SendQuestionConfig, send_question
-from qotd.usecases.discover_question_topic import LLMTopicDiscoverer
-from qotd.usecases.generate_question import (
+from qotd.usecases.history.api import MissingQuestionError
+from qotd.usecases.publication.api import SendQuestionConfig, send_question
+from qotd.usecases.publication.api import LLMTopicDiscoverer
+from qotd.usecases.publication.api import (
     GenerateQuestionSamplesConfig,
     GenerateResearchedQuestionConfig,
     LLMQuestionEvaluator,

@@ -24,7 +24,7 @@ from qotd.domain.models import OPTION_LABELS
 from qotd.presentation.emails import ANSWER_INSTRUCTION_RESULT_SUBJECT
 from qotd.usecases.ports import ParsedEmailMessage
 from qotd.usecases.ports import CanonicalState
-from qotd.usecases.parse_organizer_instruction import OrganizerInstructionPayload, parse_organizer_instruction_payload
+from qotd.usecases.organizer_instructions._parse import OrganizerInstructionPayload, parse_organizer_instruction_payload
 
 
 ANSWER_TEMPLATE_SOURCE_URL = "https://example.com/source-for-answer"

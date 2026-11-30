@@ -13,9 +13,9 @@ from qotd.presentation.emails import ANSWER_INSTRUCTION_RESULT_SUBJECT, ORGANIZE
 from qotd.usecases.ports import MessageFetcher, MessageMarker, MessageSender, ParsedEmailMessage
 from qotd.presentation.emails import build_organizer_email
 from qotd.usecases.ports import CanonicalState
-from qotd.usecases.handle_answer import ANSWER_TEMPLATE_SOURCE_URL, apply_answer_instruction
-from qotd.usecases.parse_organizer_instruction import parse_organizer_instruction_payload
-from qotd.usecases.deliver_outbound_message import deliver_outbound_message
+from qotd.usecases.organizer_instructions._handle_answer import ANSWER_TEMPLATE_SOURCE_URL, apply_answer_instruction
+from qotd.usecases.organizer_instructions._parse import parse_organizer_instruction_payload
+from qotd.usecases.outbound.api import deliver_outbound_message
 
 
 ANSWER_INSTRUCTION_QUERY = 'is:unread {"Action: set-answer" "Action: set-answer"}'

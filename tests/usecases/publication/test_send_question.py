@@ -7,7 +7,7 @@ import pytest
 
 from qotd.domain.canonical import OutboundMessage
 from qotd.domain.models import Question
-from qotd.usecases.send_question import SendQuestionConfig, send_question
+from qotd.usecases.publication._send_question import SendQuestionConfig, send_question
 from qotd.external.storage.memory import InMemoryAdapter
 
 

@@ -5,7 +5,7 @@ from datetime import date
 
 from qotd.domain.models import GeneratedQuestionCandidate, Question, QuestionTopic
 from qotd.usecases.ports import WebSearchResult
-from qotd.usecases.generate_question import (
+from qotd.usecases.publication._generate_question import (
     GenerateResearchedQuestionConfig,
     LLMQuestionEvaluator,
     LLMQuestionGenerator,
@@ -14,7 +14,7 @@ from qotd.usecases.generate_question import (
     generate_researched_question,
     validate_researched_candidate,
 )
-from qotd.usecases.discover_question_topic import LLMTopicDiscoverer
+from qotd.usecases.publication._discover_question_topic import LLMTopicDiscoverer
 
 
 class FakeWebSearchClient:

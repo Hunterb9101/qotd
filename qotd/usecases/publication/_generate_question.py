@@ -23,7 +23,7 @@ from qotd.usecases.ports import (
     WebSearchResult,
     is_valid_web_search_result,
 )
-from qotd.usecases.discover_question_topic import discover_question_topic_from_web
+from qotd.usecases.publication._discover_question_topic import discover_question_topic_from_web
 
 
 DEFAULT_PROMPT_PATH = Path(__file__).resolve().parents[1] / "prompts" / "generate_question_for_topic.md"

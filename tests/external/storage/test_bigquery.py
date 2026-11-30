@@ -17,7 +17,7 @@ from datetime import UTC, date, datetime
 
 from qotd.domain.canonical import AICall, GAME_PENDING, GAME_PUBLISHED, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, PUBLICATION_AUTOMATED, SCORE_EVENT_AUTOMATIC, SCORE_EVENT_MANUAL, Game, OrganizerInstruction, OutboundMessage, Player, ScoreEvent, Series, Submission, new_id
 from qotd.external.storage.bigquery import BQAdapter, MAX_TRANSACTION_ATTEMPTS, build_bigquery_state_store
-from qotd.provision import provision_canonical_state
+from qotd.external.storage.provision import provision_canonical_state
 
 
 class FakeResult:
@@ -681,7 +681,7 @@ def test_publication_transition_merges_series_with_its_game_in_one_bq_script() -
     assert "self.table('series')" in source
     assert source.index("self.table('series')") < source.index('self.table("games")')
 
-    from qotd.usecases import publish_game
+    from qotd.usecases.publication import _publish_game as publish_game
 
     assert "create_or_find_series" not in inspect.getsource(publish_game._publication_game)
 
@@ -696,7 +696,7 @@ def test_manual_score_event_transition_merges_player_with_instruction_event_and_
     assert "self.table('score_events')" in source
     assert "self.table('outbound_messages')" in source
 
-    from qotd.usecases import record_score_event
+    from qotd.usecases.organizer_instructions import _record_score_event as record_score_event
 
     assert "create_or_find_player" not in inspect.getsource(record_score_event.record_score_event)
 

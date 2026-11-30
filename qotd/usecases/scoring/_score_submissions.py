@@ -34,8 +34,8 @@ from qotd.domain.scoring import (
 from qotd.domain.contacts import normalize_email_addresses
 from qotd.presentation.organizer_updates import build_organizer_update_body
 from qotd.usecases.ports import CanonicalState, LLMClient, MessageFetcher, MessageSender, ParsedEmailMessage
-from qotd.usecases.get_question_history import load_question_for_game_date
-from qotd.usecases.deliver_outbound_message import deliver_outbound_message
+from qotd.usecases.history.api import load_question_for_game_date
+from qotd.usecases.outbound.api import deliver_outbound_message
 
 
 AnswerInterpreterFactory = Callable[[StoredQuestion], Callable[[str], AnswerInterpretation]]

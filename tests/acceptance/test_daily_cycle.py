@@ -11,8 +11,8 @@ from qotd.domain.models import Question
 from qotd.domain.scoring import AnswerInterpretation
 from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
-from qotd.usecases.score_submissions import ScoreResponsesConfig, score_responses
-from qotd.usecases.send_question import SendQuestionConfig, send_question
+from qotd.usecases.scoring._score_submissions import ScoreResponsesConfig, score_responses
+from qotd.usecases.publication._send_question import SendQuestionConfig, send_question
 from tests.acceptance.harness.clock import FixedClock
 
 

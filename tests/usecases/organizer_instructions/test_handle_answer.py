@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 
 from qotd.usecases.ports import ParsedEmailMessage
-from qotd.usecases.handle_answer import apply_answer_instruction
-from qotd.usecases.set_answer import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
+from qotd.usecases.organizer_instructions._handle_answer import apply_answer_instruction
+from qotd.usecases.organizer_instructions._set_answer import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
 from qotd.external.storage.memory import InMemoryAdapter
 
 
