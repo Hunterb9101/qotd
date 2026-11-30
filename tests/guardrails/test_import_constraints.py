@@ -1,78 +1,59 @@
-"""Guardrail preventing imports across explicitly forbidden boundaries."""
+"""Guardrails enforcing QOTD's architecture (see "Architecture" in AGENTS.md).
+
+The import-linter contracts live in pyproject.toml. Do not add an
+``ignore_imports`` entry or a contract exception to make new code pass without
+reviewing the architecture change it implies.
+"""
 
 from __future__ import annotations
 
-import ast
-import fnmatch
 from pathlib import Path
 
+import grimp
 import pytest
+from importlinter import configuration
+from importlinter.application.use_cases import lint_imports
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PACKAGE_ROOT = PROJECT_ROOT / "qotd"
-
-# Paths are relative to ``qotd/``.
-IMPORT_GUARDRAIL_IGNORES: tuple[str, ...] = ()
-
-# Keys match importing modules and values match modules they may not import.
-# These are ordinary fnmatch patterns; keep architectural meaning in module
-# placement instead of adding special cases to the matching language.
-FORBIDDEN_IMPORTS = {
-    "qotd.domain.*": (
-        "qotd.external.*",
-        "qotd.presentation.*",
-        "qotd.usecases.*",
-    ),
-    "qotd.usecases.*": (
-        "qotd.external.contacts.google",
-        "qotd.external.email.gmail",
-        "qotd.external.llm.openai",
-        "qotd.external.storage.bigquery",
-        "qotd.external.web_search.openai",
-    ),
-    "qotd.external.*.core": (
-        "qotd.external.auth.*",
-    ),
-}
+ROOT_PACKAGE = "qotd"
 
 
-def _is_ignored(path: Path) -> bool:
-    relative_path = path.relative_to(PACKAGE_ROOT).as_posix()
-    return any(fnmatch.fnmatch(relative_path, pattern) for pattern in IMPORT_GUARDRAIL_IGNORES)
+def test_import_linter_contracts_are_kept(capsys: pytest.CaptureFixture[str]) -> None:
+    """Layers, adapter wiring, adapter ports, and feature acyclicity hold."""
+
+    configuration.configure()
+    kept = lint_imports(config_filename=str(PROJECT_ROOT / "pyproject.toml"), no_logo=True, cache_dir=None)
+
+    report = capsys.readouterr().out
+    assert kept, f"import-linter contracts are broken:\n{report}"
 
 
-def _qotd_imports(source_path: Path) -> set[str]:
-    tree = ast.parse(source_path.read_text(), filename=str(source_path))
-    imports: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imports.update(alias.name for alias in node.names if alias.name.startswith("qotd"))
-        elif isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("qotd"):
-            imports.add(node.module)
-    return imports
+def _private_boundary(module: str) -> str | None:
+    """Return the package that owns the first private segment of ``module``, if any.
+
+    A segment is private when it starts with one underscore (``_send_question``),
+    not two (``__main__``). This mirrors import-linter's ``private_modules``
+    contract, which arrives after the pinned import-linter version.
+    """
+
+    parts = module.split(".")
+    for index, part in enumerate(parts):
+        if part.startswith("_") and not part.startswith("__"):
+            return ".".join(parts[:index])
+    return None
 
 
-def _is_forbidden_import(source_module: str, imported_module: str) -> bool:
-    return any(
-        fnmatch.fnmatch(source_module, source_pattern)
-        and any(fnmatch.fnmatch(imported_module, pattern) for pattern in imported_patterns)
-        for source_pattern, imported_patterns in FORBIDDEN_IMPORTS.items()
-    )
+def test_private_modules_are_imported_only_within_their_package() -> None:
+    """Outside a feature, only its ``api`` (and other public modules) may be imported."""
 
+    graph = grimp.build_graph(ROOT_PACKAGE)
+    violations = []
+    for importer in sorted(graph.modules):
+        for imported in sorted(graph.find_modules_directly_imported_by(importer)):
+            owner = _private_boundary(imported)
+            if owner is None or importer == owner or importer.startswith(f"{owner}."):
+                continue
+            violations.append(f"{importer} imports private {imported}; import {owner}.api instead")
 
-@pytest.mark.parametrize(
-    "source_path",
-    [path for path in sorted(PACKAGE_ROOT.rglob("*.py")) if not _is_ignored(path)],
-    ids=lambda path: str(path.relative_to(PROJECT_ROOT)),
-)
-def test_imports_do_not_cross_forbidden_boundaries(source_path: Path) -> None:
-    """Package imports must not cross a declared forbidden boundary."""
-    source_module = ".".join(source_path.relative_to(PROJECT_ROOT).with_suffix("").parts)
-    violations = [
-        imported_module
-        for imported_module in sorted(_qotd_imports(source_path))
-        if _is_forbidden_import(source_module, imported_module)
-    ]
-
-    assert not violations, f"{source_module} has forbidden imports: {', '.join(violations)}"
+    assert not violations, "Private modules imported from outside their package:\n" + "\n".join(violations)
