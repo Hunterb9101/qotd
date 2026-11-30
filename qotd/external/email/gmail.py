@@ -24,7 +24,35 @@ GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 GMAIL_MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify"
 ON_WROTE_RE = re.compile(r"^On .+ wrote:$")
 REPLY_HEADER_RE = re.compile(r"^-+Original Message-+$", re.IGNORECASE)
+QUOTE_SEPARATOR_RE = re.compile(r"^_{8,}$")
+QUOTED_FROM_RE = re.compile(r"^From:\s*\S", re.IGNORECASE)
+QUOTED_DATE_RE = re.compile(r"^(?:Sent|Date):\s*\S", re.IGNORECASE)
+QUOTED_RECIPIENT_RE = re.compile(r"^(?:To|Cc|Subject):", re.IGNORECASE)
+# Lines after "From:" searched for the rest of an Outlook quoted header block.
+QUOTED_HEADER_WINDOW = 4
 MESSAGE_ID_FALLBACK = "unknown"
+
+
+def _starts_wrapped_attribution(line: str, following: list[str]) -> bool:
+    """Return whether a Gmail "On … wrote:" attribution starts here and wraps onto the next line."""
+
+    return (
+        line.startswith("On ")
+        and not line.endswith("wrote:")
+        and bool(following)
+        and following[0].endswith("wrote:")
+        and bool(ON_WROTE_RE.match(f"{line} {following[0]}"))
+    )
+
+
+def _is_quoted_header_block(line: str, following: list[str]) -> bool:
+    """Return whether a line opens an Outlook-style quoted header block."""
+
+    return (
+        bool(QUOTED_FROM_RE.match(line))
+        and any(QUOTED_DATE_RE.match(candidate) for candidate in following)
+        and any(QUOTED_RECIPIENT_RE.match(candidate) for candidate in following)
+    )
 
 
 class _HTMLToText(HTMLParser):
@@ -294,14 +322,21 @@ class GmailAdapter(EmailClient):
     def clean_message_text(text: str) -> str:
         """Normalize body text and remove quoted reply material."""
 
+        normalized = (
+            re.sub(r"\s+", " ", raw_line).strip()
+            for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        )
+        candidates = [line for line in normalized if line and not line.startswith(">")]
         lines: list[str] = []
-        for raw_line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-            line = re.sub(r"\s+", " ", raw_line).strip()
-            if not line:
-                continue
-            if line.startswith(">"):
-                continue
+        for index, line in enumerate(candidates):
+            following = candidates[index + 1:index + 1 + QUOTED_HEADER_WINDOW]
             if ON_WROTE_RE.match(line) or REPLY_HEADER_RE.match(line):
+                break
+            if _starts_wrapped_attribution(line, following):
+                break
+            if _is_quoted_header_block(line, following):
+                break
+            if QUOTE_SEPARATOR_RE.match(line) and following and _is_quoted_header_block(following[0], following[1:]):
                 break
             if line in {"[image: image.png]", "[image.png]"}:
                 continue
