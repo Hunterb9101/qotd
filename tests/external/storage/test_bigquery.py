@@ -235,9 +235,13 @@ def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
 
 @pytest.mark.intg
 def test_bigquery_rollback_validates_idempotent_submission_retry_identity() -> None:
-    """Verify retry identity against BigQuery, then roll back every synthetic write."""
+    """Verify retry identity against BigQuery, then roll back every synthetic write.
 
-    state = _dry_run_state()
+    This opens a real transaction, so it runs in a ``_test`` dataset: a transaction
+    on production tables can abort a concurrent publication or scoring run.
+    """
+
+    state = _integration_state()
     run_id = uuid4().hex
     values = {
         "player_id": f"rollback-player-{run_id}",
