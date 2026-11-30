@@ -46,10 +46,15 @@ jobs:
       - name: Set up Google Cloud CLI
         uses: google-github-actions/setup-gcloud@v2
 
+      # Build as the narrowly scoped qotd-builder identity, not the project's
+      # default Compute service account (which holds roles/editor). A
+      # user-specified build identity requires an explicit logs location.
       - name: Build immutable image from main
         run: >-
           gcloud builds submit
           --project="$PROJECT_ID"
+          --service-account="projects/$PROJECT_ID/serviceAccounts/qotd-builder@$PROJECT_ID.iam.gserviceaccount.com"
+          --gcs-log-dir="gs://${PROJECT_ID}_cloudbuild/logs"
           --tag="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/qotd:$IMAGE_TAG"
 
       - name: Redeploy QOTD Jobs without changing scheduler state

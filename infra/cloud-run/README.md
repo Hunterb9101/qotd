@@ -108,9 +108,25 @@ authenticates with GitHub OIDC, not a stored GCP credential. Configure these
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full Workload Identity Provider resource name for this repository's GitHub Actions pool provider |
 | `GCP_DEPLOYER_SERVICE_ACCOUNT` | Email of the GCP deployer service account trusted by that provider |
 
-The deployer identity needs permissions to submit Cloud Build builds, push to
-the Artifact Registry repository, and update the two Cloud Run Jobs. Scope
-those permissions to this project and these resources where supported. The CD
+The deployer identity submits the build and updates the two Cloud Run Jobs.
+The build itself runs as a separate `qotd-builder` service account so the
+deployer never acts as the default Compute service account, which holds
+`roles/editor`. Grant only:
+
+| Identity | Role | Scope | Why |
+| --- | --- | --- | --- |
+| `qotd-deployer` | `roles/cloudbuild.builds.editor` | project | Submit builds |
+| `qotd-deployer` | `roles/serviceusage.serviceUsageConsumer` | project | Call Cloud Build |
+| `qotd-deployer` | `roles/storage.bucketViewer` | project | `gcloud builds submit` lists project buckets to verify `<project>_cloudbuild` is not squatted |
+| `qotd-deployer` | `roles/storage.objectCreator`, `roles/storage.objectViewer` | `<project>_cloudbuild` bucket | Upload source, tail build logs |
+| `qotd-deployer` | `roles/iam.serviceAccountUser` | `qotd-builder`, `qotd-runner` | Run builds and Jobs as those identities |
+| `qotd-deployer` | `roles/run.developer` | each Job | Update the Jobs |
+| `qotd-deployer` | `roles/artifactregistry.writer` | `qotd` repository | Resolve and tag images |
+| `qotd-builder` | `roles/artifactregistry.writer` | `qotd` repository | Push the built image |
+| `qotd-builder` | `roles/storage.objectUser` | `<project>_cloudbuild` bucket | Read source, write build logs |
+| `qotd-builder` | `roles/logging.logWriter` | project | Write build logs to Cloud Logging |
+
+The CD
 workflow invokes `deploy.sh` with `MANAGE_SCHEDULERS=false`, so it neither
 requires Cloud Scheduler permissions nor changes a trigger's configuration or
 state. Keep Scheduler administration for the explicit infrastructure/cutover
