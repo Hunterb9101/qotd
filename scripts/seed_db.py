@@ -7,7 +7,7 @@ import argparse
 import os
 
 from qotd.external.storage.bigquery import build_bigquery_state_store
-from qotd.provision import provision_canonical_state
+from qotd.external.storage.provision import provision_canonical_state
 
 
 def main() -> None:

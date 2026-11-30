@@ -9,9 +9,9 @@ import pytest
 
 from qotd.domain.canonical import OUTBOUND_PENDING, OUTBOUND_SENT, gmail_message_key
 from qotd.domain.models import Question
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.storage.memory import InMemoryAdapter
-from qotd.usecases.send_question import (
+from qotd.usecases.publication._send_question import (
     QUESTION_ALREADY_EXISTS,
     SendQuestionConfig,
     send_question,
@@ -31,10 +31,6 @@ def _config(
     return SendQuestionConfig(
         game_date=GAME_DAY,
         sender=SENDER,
-        gmail_user=SENDER,
-        oauth_client_id="client",
-        oauth_client_secret="secret",
-        oauth_refresh_token="token",
         google_group_email=GROUP,
         state_store=state,
         question_generator=question_generator or _generated_question,

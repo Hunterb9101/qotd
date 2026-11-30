@@ -10,9 +10,9 @@ from typing import Any
 
 from jinja2 import Environment, StrictUndefined
 
-from qotd.external.llm.core import TResponse
-from qotd.external.openai_audit import now, record_openai_ai_call
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import TResponse
+from qotd.external.llm.openai_audit import now, record_openai_ai_call
+from qotd.usecases.ports import CanonicalState
 
 
 @dataclass(frozen=True)

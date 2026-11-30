@@ -11,6 +11,14 @@ from qotd.domain.models import OPTION_LABELS, ScoreboardLine, Question, StoredQu
 from qotd.presentation.rendering import render_template
 
 
+ANSWER_INSTRUCTION_RESULT_SUBJECT = "QOTD Answer instruction result"
+MANUAL_SCORE_EVENT_RESULT_SUBJECT = "QOTD Manual Score Event result"
+ORGANIZER_OUTCOME_SUBJECTS = frozenset({
+    ANSWER_INSTRUCTION_RESULT_SUBJECT,
+    MANUAL_SCORE_EVENT_RESULT_SUBJECT,
+})
+
+
 def build_player_email(
     question: Question,
     sender: str,

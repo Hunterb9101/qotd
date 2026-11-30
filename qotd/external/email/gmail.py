@@ -13,10 +13,8 @@ from email.utils import parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Any
 
-from qotd.domain.contacts import normalize_email_addresses
-from qotd.domain.models import SubmissionCandidate
 from qotd.external.auth.gcp import build_oauth_credentials
-from qotd.external.email.core import EmailClient, ParsedEmailMessage
+from qotd.usecases.ports import EmailClient, ParsedEmailMessage
 
 
 GMAIL_READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
@@ -423,19 +421,4 @@ class GmailAdapter(EmailClient):
             subject=cls.decode_subject(headers.get("subject")),
             sent_at=sent_at,
             body_text=cls.clean_message_text(cls._gmail_payload_text(message.get("payload", {}))),
-        )
-
-    @staticmethod
-    def build_reply_candidate(message: ParsedEmailMessage, *, game_date: str) -> SubmissionCandidate:
-        """Build a reply candidate for later interpretation and scoring."""
-
-        normalized_email = normalize_email_addresses([message.sender_email])
-        if not normalized_email:
-            raise ValueError("reply message is missing a sender email")
-        return SubmissionCandidate(
-            game_date=game_date,
-            sender_email=normalized_email[0],
-            gmail_message_id=message.message_id,
-            received_at=message.sent_at.isoformat() if message.sent_at else "",
-            body_text=message.body_text,
         )

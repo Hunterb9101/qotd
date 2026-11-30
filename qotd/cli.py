@@ -5,30 +5,32 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import date
+from email.message import EmailMessage
 
 from qotd.domain.dates import current_game_date, previous_game_day
+from qotd.usecases.ports import ParsedEmailMessage
 from qotd.external.llm.openai import build_openai_llm_client
 from qotd.external.storage.bigquery import build_bigquery_state_store
-from qotd.external.email.gmail import search_messages
-from qotd.usecases.set_answer import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
-from qotd.usecases.adjust_score import (
+from qotd.external.email.gmail import mark_gmail_message_read, search_messages, send_gmail_message
+from qotd.usecases.organizer_instructions.api import ANSWER_INSTRUCTION_QUERY, ProcessSetAnswerEmailsConfig, process_set_answer_emails
+from qotd.usecases.organizer_instructions.api import (
     ManualScoreEventConfig,
     ProcessManualScoreEventEmailsConfig,
     process_manual_score_event_emails,
     record_manual_score_event,
 )
-from qotd.usecases.score_submissions import (
+from qotd.usecases.scoring.api import (
     LLMAnswerInterpreter,
     ScoreResponsesConfig,
     collect_submissions_for_day,
     score_responses,
 )
-from qotd.usecases.get_question_history import MissingQuestionError
-from qotd.usecases.send_question import SendQuestionConfig, send_question
-from qotd.usecases.discover_question_topic import LLMTopicDiscoverer
-from qotd.usecases.generate_question import (
+from qotd.usecases.history.api import MissingQuestionError
+from qotd.usecases.publication.api import SendQuestionConfig, send_question
+from qotd.usecases.publication.api import LLMTopicDiscoverer
+from qotd.usecases.publication.api import (
     GenerateQuestionSamplesConfig,
     GenerateResearchedQuestionConfig,
     LLMQuestionEvaluator,
@@ -114,6 +116,50 @@ def require_sender_options(args: argparse.Namespace) -> None:
         args.gmail_user = sender
     if hasattr(args, "organizer") and isinstance(args.organizer, str) and not args.organizer:
         args.organizer = sender
+
+
+@dataclass(frozen=True)
+class GmailMailbox:
+    """The organizer's Gmail mailbox, bound to one command's credentials.
+
+    ``qotd.cli`` is the composition root: use cases receive these bound
+    operations and never see Gmail or OAuth credentials.
+    """
+
+    user_id: str
+    oauth_client_id: str
+    oauth_client_secret: str
+    oauth_refresh_token: str
+    max_results: int = 100
+
+    def fetch(self, query: str) -> list[ParsedEmailMessage]:
+        return search_messages(
+            user_id=self.user_id, oauth_client_id=self.oauth_client_id,
+            oauth_client_secret=self.oauth_client_secret, oauth_refresh_token=self.oauth_refresh_token,
+            query=query, max_results=self.max_results,
+        )
+
+    def send(self, message: EmailMessage) -> str:
+        return send_gmail_message(
+            message, user_id=self.user_id, oauth_client_id=self.oauth_client_id,
+            oauth_client_secret=self.oauth_client_secret, oauth_refresh_token=self.oauth_refresh_token,
+        )
+
+    def mark_read(self, message_id: str) -> None:
+        mark_gmail_message_read(
+            message_id, user_id=self.user_id, oauth_client_id=self.oauth_client_id,
+            oauth_client_secret=self.oauth_client_secret, oauth_refresh_token=self.oauth_refresh_token,
+        )
+
+
+def gmail_mailbox(args: argparse.Namespace, *, max_results: int = 100) -> GmailMailbox:
+    """Bind the organizer mailbox for a command from its parsed options."""
+
+    return GmailMailbox(
+        user_id=args.gmail_user, oauth_client_id=args.oauth_client_id,
+        oauth_client_secret=args.oauth_client_secret, oauth_refresh_token=args.oauth_refresh_token,
+        max_results=max_results,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -255,19 +301,19 @@ def main() -> None:
                 evaluate_question=LLMQuestionEvaluator(llm_client=llm_client),
             ).candidate.question
 
+        mailbox = gmail_mailbox(args)
         send_result = send_question(
             SendQuestionConfig(
                 game_date=args.date,
                 sender=args.sender,
                 state_store=state_store,
-                gmail_user=args.gmail_user,
-                oauth_client_id=args.oauth_client_id,
-                oauth_client_secret=args.oauth_client_secret,
-                oauth_refresh_token=args.oauth_refresh_token,
                 google_group_email=args.google_group_email,
                 question_generator=generate_question,
                 dry_run=args.dry_run,
-            )
+            ),
+            # A dry run publishes without mailbox reads, so it skips the manual-Question check.
+            fetch_messages=None if args.dry_run else mailbox.fetch,
+            send_message=mailbox.send,
         )
         print(
             f"Stored question for {send_result.record.game_date}: "
@@ -318,10 +364,7 @@ def main() -> None:
         )
         submissions = collect_submissions_for_day(
             state=state_store, game_day=args.date, sender=args.sender,
-            fetch_messages=lambda query: search_messages(
-                user_id=args.gmail_user, oauth_client_id=args.oauth_client_id,
-                oauth_client_secret=args.oauth_client_secret, oauth_refresh_token=args.oauth_refresh_token, query=query,
-            ),
+            fetch_messages=gmail_mailbox(args).fetch,
         )
         print(f"Collected {len(submissions)} Submissions for {args.date.isoformat()}")
 
@@ -336,6 +379,7 @@ def main() -> None:
             oauth_refresh_token=args.oauth_refresh_token,
         )
 
+        mailbox = gmail_mailbox(args)
         try:
             score_result = score_responses(
                 ScoreResponsesConfig(
@@ -343,10 +387,6 @@ def main() -> None:
                     game_date=args.game_date,
                     sender=args.sender,
                     organizer=args.organizer,
-                    gmail_user=args.gmail_user,
-                    oauth_client_id=args.oauth_client_id,
-                    oauth_client_secret=args.oauth_client_secret,
-                    oauth_refresh_token=args.oauth_refresh_token,
                     state_store=state_store,
                     answer_interpreter_factory=None
                     if args.disable_ai_answer_interpreter
@@ -359,7 +399,10 @@ def main() -> None:
                         question=question,
                     ),
                     dry_run=args.dry_run,
-                )
+                ),
+                # A dry run reads no replies and sends nothing.
+                fetch_messages=None if args.dry_run else mailbox.fetch,
+                send_message=mailbox.send,
             )
         except MissingQuestionError:
             if not args.skip_if_missing_question:
@@ -418,20 +461,18 @@ def main() -> None:
             oauth_refresh_token=args.oauth_refresh_token,
         )
         organizers = tuple(args.organizer) or (args.sender,)
-
+        mailbox = gmail_mailbox(args, max_results=args.max_results)
         processing_result = process_manual_score_event_emails(
             ProcessManualScoreEventEmailsConfig(
                 sender=args.sender,
-                gmail_user=args.gmail_user,
                 organizer_emails=organizers,
-                oauth_client_id=args.oauth_client_id,
-                oauth_client_secret=args.oauth_client_secret,
-                oauth_refresh_token=args.oauth_refresh_token,
                 state_store=state_store,
                 query=args.query,
-                max_results=args.max_results,
                 dry_run=args.dry_run,
-            )
+            ),
+            fetch_messages=mailbox.fetch,
+            send_message=mailbox.send,
+            mark_message_handled=mailbox.mark_read,
         )
         print(
             f"Processed {len(processing_result.processed)} manual Score Event instructions "
@@ -451,19 +492,18 @@ def main() -> None:
             oauth_refresh_token=args.oauth_refresh_token,
         )
         organizers = tuple(args.organizer) or (args.sender,)
+        mailbox = gmail_mailbox(args, max_results=args.max_results)
         set_answer_result = process_set_answer_emails(
             ProcessSetAnswerEmailsConfig(
                 sender=args.sender,
-                gmail_user=args.gmail_user,
                 organizer_emails=organizers,
-                oauth_client_id=args.oauth_client_id,
-                oauth_client_secret=args.oauth_client_secret,
-                oauth_refresh_token=args.oauth_refresh_token,
                 state_store=state_store,
                 query=args.query,
-                max_results=args.max_results,
                 dry_run=args.dry_run,
-            )
+            ),
+            fetch_messages=mailbox.fetch,
+            send_message=mailbox.send,
+            mark_message_handled=mailbox.mark_read,
         )
         print(
             f"Processed {len(set_answer_result.processed)} Organizer Answer instructions "

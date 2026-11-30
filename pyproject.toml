@@ -28,3 +28,80 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E9", "F"]
+
+# Architecture contracts, enforced by tests/guardrails/test_import_constraints.py and
+# `lint-imports`. See "Architecture" in AGENTS.md before changing them; do not
+# add ignore_imports to make a new import pass without review.
+[tool.importlinter]
+root_package = "qotd"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Layers: cli > external > usecases > presentation > domain"
+type = "layers"
+layers = [
+    "qotd.__main__",
+    "qotd.cli",
+    "qotd.external",
+    "qotd.usecases",
+    "qotd.presentation",
+    "qotd.domain",
+]
+broken_contract_guidance = """
+A lower layer imported a higher one. Use cases depend on qotd.usecases.ports,
+never on adapters; move shared logic down a layer or inject it from qotd.cli.
+"""
+
+[[tool.importlinter.contracts]]
+id = "adapters-composition-root"
+name = "Concrete adapters are wired only by the composition root"
+type = "protected"
+protected_modules = [
+    "qotd.external.email.gmail",
+    "qotd.external.llm.openai",
+    "qotd.external.storage.bigquery",
+    "qotd.external.storage.memory",
+    "qotd.external.storage.provision",
+    "qotd.external.web_search.openai",
+]
+allowed_importers = ["qotd.cli"]
+broken_contract_guidance = """
+Only qotd.cli may construct concrete adapters. Depend on a port in
+qotd.usecases.ports and have qotd.cli inject the adapter. (The in-memory
+store is for tests, so nothing in qotd imports it.)
+"""
+
+[[tool.importlinter.contracts]]
+id = "auth-adapters-only"
+name = "Google auth helpers are used only by adapters"
+type = "protected"
+protected_modules = ["qotd.external.auth"]
+allowed_importers = ["qotd.external"]
+broken_contract_guidance = """
+Credentials are an adapter concern. Build the adapter in qotd.cli rather than
+handling OAuth outside qotd.external.
+"""
+
+[[tool.importlinter.contracts]]
+id = "adapters-use-ports-only"
+name = "Adapters depend on use-case ports, not on features"
+type = "forbidden"
+source_modules = ["qotd.external"]
+forbidden_modules = ["qotd.usecases.*"]
+ignore_imports = ["qotd.external.** -> qotd.usecases.ports"]
+broken_contract_guidance = """
+An adapter implements a port in qotd.usecases.ports; it must not call a
+feature. If an adapter needs a type, add it to ports.
+"""
+
+[[tool.importlinter.contracts]]
+id = "features-acyclic"
+name = "Use-case features do not depend on each other cyclically"
+type = "acyclic_siblings"
+ancestors = ["qotd.usecases"]
+depth = 1
+broken_contract_guidance = """
+Two features depend on each other. Move the shared behavior into a lower
+feature (as history and outbound are) and have both import its api.
+"""

@@ -20,7 +20,7 @@ from qotd.domain.canonical import (
     new_id,
 )
 from qotd.domain.clock import Clock, SystemClock
-from qotd.external.storage.canonical import CanonicalState
+from qotd.usecases.ports import CanonicalState
 
 
 class InMemoryAdapter(CanonicalState):

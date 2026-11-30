@@ -5,7 +5,7 @@ from __future__ import annotations
 from email.message import EmailMessage
 import re
 
-from qotd.external.email.core import ParsedEmailMessage
+from qotd.usecases.ports import ParsedEmailMessage
 
 
 class InMemoryMailbox:
