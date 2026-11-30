@@ -29,7 +29,7 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E9", "F"]
 
-# Architecture contracts, enforced by tests/guardrails/test_architecture.py and
+# Architecture contracts, enforced by tests/guardrails/test_import_constraints.py and
 # `lint-imports`. See "Architecture" in AGENTS.md before changing them; do not
 # add ignore_imports to make a new import pass without review.
 [tool.importlinter]

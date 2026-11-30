@@ -4,6 +4,24 @@
   documentation and implementation. Existing code and documentation may still
   use inconsistent or legacy terminology. Update terms when adjusting those sections of code.
 
+## Architecture
+
+- `qotd/usecases/` is organized by feature (`publication/`, `scoring/`,
+  `organizer_instructions/`, `history/`, `outbound/`). Add new behavior to the
+  feature that owns it, or add a feature package; do not add flat modules.
+- A feature's `api.py` is its only public contract. Everything else in the
+  feature is a private `_module`; import another feature only through its
+  `api`, and export from `api.py` only what a caller outside the feature uses.
+- Ports live in `qotd/usecases/ports.py`. Use cases depend on ports, never on
+  adapters, and never hold credentials or call a provider directly.
+- `qotd/cli.py` is the composition root: it alone constructs concrete adapters
+  in `qotd/external/` and injects them. Adapters depend only on `ports`.
+- Layers run `cli > external > usecases > presentation > domain`; a lower layer
+  never imports a higher one. Features must not depend on each other cyclically.
+- `tests/guardrails/` enforces these rules with the import-linter contracts in
+  `pyproject.toml` (run `lint-imports`). Do not add `ignore_imports`, contract
+  exceptions, or re-export shims to make an import pass without review.
+
 ## Behavior Specifications
 
 - Define or update a behavior specification in `behaviors/` before changing a
