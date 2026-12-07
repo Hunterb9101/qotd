@@ -412,7 +412,10 @@ def validate_self_researched_candidate(candidate: GeneratedQuestionCandidate) ->
         if option.strip().casefold() in cited_text
     }
     if candidate.question.correct_option not in supported_options:
-        raise ValueError("generated source evidence does not support the correct answer")
+        raise ValueError(
+            "generated source evidence does not support the correct answer: the correct option text must "
+            "appear word for word in a source evidence excerpt"
+        )
     if len(supported_options) != 1:
         raise ValueError("generated source evidence supports multiple plausible answers")
     if correct_text in candidate.question.prompt.casefold():
