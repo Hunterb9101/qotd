@@ -65,6 +65,8 @@ Correct every issue below in the new candidate:
 - Make all four options grammatically parallel, concise, non-overlapping, and independently plausible. At most one may be knowingly silly when that suits the question.
 - Ensure exactly one option is correct and answers the literal wording of the question. The retrieved source evidence must support only that correct answer among the four options.
 - Include each source URL and a narrowly focused supporting evidence excerpt that establishes the correct answer without presenting a distractor as another plausible answer.
+- Copy each evidence excerpt word for word from its source. Do not paraphrase it.
+- The correct option is checked by exact, case-insensitive text matching: its full text must appear word for word in at least one evidence excerpt, and no distractor's text may appear in any excerpt. Write the correct option as a short phrase lifted directly from an excerpt (for example `1.0 percent egg yolk solids`, not `at least 1% egg yolk solids`). Do not write the correct option as a paraphrase, an explanation, or a full sentence.
 - Do not reveal or strongly hint at the correct option in the question wording.
 
 ## Safety and quality

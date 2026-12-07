@@ -13,6 +13,7 @@ from qotd.usecases.generate_question import (
     choose_lens_pairs,
     generate_researched_question,
     validate_researched_candidate,
+    validate_self_researched_candidate,
 )
 from qotd.usecases.discover_question_topic import LLMTopicDiscoverer
 
@@ -242,6 +243,21 @@ class ResearchedQuestionGenerationTests(unittest.TestCase):
         ambiguous = evidence(snippet="Wisconsin and California both produce the most cheese.")
         with self.assertRaisesRegex(ValueError, "multiple plausible"):
             validate_researched_candidate(candidate, (ambiguous,))
+
+    def test_self_researched_rejection_names_the_word_for_word_evidence_requirement(self) -> None:
+        topic = QuestionTopic(evidence().title, evidence().snippet, evidence().url)
+        candidate = candidate_for(topic, "Food", date(2026, 7, 10))
+        paraphrased = GeneratedQuestionCandidate(
+            question=candidate.question,
+            topic_source=candidate.topic_source,
+            category=candidate.category,
+            topic=candidate.topic,
+            source_urls=candidate.source_urls,
+            source_evidence=("The Badger State leads the nation in cheese output.",),
+        )
+
+        with self.assertRaisesRegex(ValueError, "must appear word for word in a source evidence excerpt"):
+            validate_self_researched_candidate(paraphrased)
 
     def test_validation_rejects_answer_leakage_and_volatile_claims(self) -> None:
         topic = QuestionTopic(evidence().title, evidence().snippet, evidence().url)
