@@ -1,0 +1,209 @@
+name: QOTD Production Health Check
+
+# Verifies each weekday run and, when a check or deploy fails, has Claude
+# investigate with a read-only GCP identity. This repository is public: logs
+# and step summaries here must never contain Player data (docs/data-handling.md).
+# Incident details go to the private Hunterb9101/qotd-ops repository.
+
+on:
+  schedule:
+    # Fixed UTC times: publication runs at 12:00 America/Denver (19:00 UTC in
+    # MST, 18:00 UTC in MDT); the morning run starts at 07:55 America/Denver.
+    - cron: "25 19 * * 1-5"  # publish check
+    - cron: "20 15 * * 1-5"  # scoring check
+  workflow_run:
+    workflows:
+      - Deploy QOTD Cloud Run Jobs
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run
+        type: choice
+        options:
+          - publish
+          - scoring
+      day:
+        description: Mountain-time Day to check (YYYY-MM-DD; default today)
+        required: false
+
+concurrency:
+  group: qotd-health-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GCP_VERIFIER_SERVICE_ACCOUNT: qotd-verifier@question-of-the-day-501919.iam.gserviceaccount.com
+  CLOUDSDK_CORE_PROJECT: question-of-the-day-501919
+
+jobs:
+  check:
+    name: Check weekday run
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      check: ${{ steps.select.outputs.check }}
+      ok: ${{ steps.run.outputs.ok }}
+      summary: ${{ steps.run.outputs.summary }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select check
+        id: select
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_CHECK: ${{ inputs.check }}
+        run: |
+          case "$SCHEDULE" in
+            "25 19 * * 1-5") check=publish ;;
+            "20 15 * * 1-5") check=scoring ;;
+            *) check="$INPUT_CHECK" ;;
+          esac
+          echo "check=$check" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Google Cloud (read-only)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_VERIFIER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run health check
+        id: run
+        env:
+          CHECK: ${{ steps.select.outputs.check }}
+          DAY: ${{ inputs.day }}
+        run: |
+          set +e
+          python3 infra/health-check/check.py "$CHECK" ${DAY:+--day "$DAY"} | tee result.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "ok=$([ "$status" -eq 0 ] && echo true || echo false)"
+            echo "summary<<EOF"
+            cat result.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+  investigate:
+    name: Investigate failure
+    needs: check
+    if: >-
+      always() &&
+      ((github.event_name != 'workflow_run' && needs.check.result == 'failure') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies for drafting fixes
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Authenticate to Google Cloud (read-only)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_VERIFIER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Investigate with Claude
+        # Pinned by commit; v1.0.276.
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc
+        env:
+          # Fine-grained PAT: Issues read/write on qotd-ops, Pull requests
+          # read/write on qotd. Referenced by name in commands, never echoed.
+          QOTD_OPS_TOKEN: ${{ secrets.QOTD_OPS_TOKEN }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Both stay off: tool output can contain Player data, and this
+          # repository's logs and step summaries are public.
+          show_full_output: "false"
+          display_report: "false"
+          claude_args: >-
+            --model claude-opus-5-5
+            --max-turns 40
+            --allowedTools "Read,Grep,Glob,Edit,Write,Bash(python infra/health-check/check.py:*),Bash(gcloud run jobs executions list:*),Bash(gcloud run jobs executions describe:*),Bash(gcloud run jobs describe:*),Bash(gcloud run jobs list:*),Bash(gcloud logging read:*),Bash(gcloud scheduler jobs list:*),Bash(gcloud scheduler jobs describe:*),Bash(bq query:*),Bash(bq show:*),Bash(bq ls:*),Bash(gh run view:*),Bash(gh run list:*),Bash(GH_TOKEN=\"$QOTD_OPS_TOKEN\" gh issue list --repo Hunterb9101/qotd-ops:*),Bash(GH_TOKEN=\"$QOTD_OPS_TOKEN\" gh issue view --repo Hunterb9101/qotd-ops:*),Bash(GH_TOKEN=\"$QOTD_OPS_TOKEN\" gh issue create --repo Hunterb9101/qotd-ops:*),Bash(GH_TOKEN=\"$QOTD_OPS_TOKEN\" gh issue comment --repo Hunterb9101/qotd-ops:*),Bash(GH_TOKEN=\"$QOTD_OPS_TOKEN\" gh pr create --draft --repo Hunterb9101/qotd:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b incident/:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin incident/:*),Bash(python -m pytest:*),Bash(python -m ruff:*)"
+          prompt: |
+            You are the on-call maintainer for QOTD, investigating a production failure.
+            Read AGENTS.md and docs/data-handling.md first and follow them.
+
+            Trigger:
+            - Failed check: ${{ needs.check.outputs.check || 'none (a deploy failed)' }}
+            - Failed deploy run id: ${{ github.event.workflow_run.id || 'none' }}
+            - This workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            - Check output (statuses and reasons only):
+            ${{ needs.check.outputs.summary }}
+            You may re-run `python infra/health-check/check.py <publish|scoring> [--day YYYY-MM-DD]`
+            to confirm the current state before and after investigating.
+
+            Data handling (mandatory; this repository and its Actions logs are PUBLIC):
+            - Never put Player email addresses, Submission text, secrets, or full AI
+              requests/responses in a public PR, commit, or code comment.
+            - Private evidence goes only in the qotd-ops issue, and only what is
+              needed to show the root cause. Prefer counts, ids, and error types.
+            - Do not select email, body_text, recipient, question bodies, or AI
+              request/response columns unless the root cause cannot be shown otherwise.
+
+            Playbook (from the Nov 2026 outage — causes stack and mask each other):
+            1. Job state: `gcloud run jobs executions list --job <qotd-publish|qotd-morning>
+               --region us-central1`, then describe the failed execution. Distinguish
+               scheduled runs (creator qotd-scheduler@...) from manual ones. If no
+               scheduled execution exists, inspect `gcloud scheduler jobs describe` state
+               and recent scheduler logs.
+            2. Logs: `gcloud logging read 'resource.type="cloud_run_job" AND
+               resource.labels.job_name="<job>"' --freshness=1d`. App logs are kept 30
+               days. Find the first exception, not the last.
+            3. BigQuery failures: a recording failure can hide the real error. Query
+               region-us INFORMATION_SCHEMA.JOBS for errors in the window, then
+               `bq show -j --format=prettyjson <job_id>` and read the query parameters
+               (status, error_type, error_message) for the underlying provider error,
+               e.g. OpenAI 429 insufficient_quota.
+            4. Schema drift: compare columns the code writes (qotd/ and
+               sql/001_canonical_state.sql) with `bq show --schema qotd.<table>`.
+               Migrations are applied by hand; a merged ALTER may never have run.
+            5. Deploys: `gh run list --workflow deploy-cloud-run-jobs.yml`, the image tag on
+               each job (`gcloud run jobs describe`) vs main, and the failed run's log.
+               IAM errors name the missing permission; the deploy identities and roles
+               are documented in infra/cloud-run/README.md.
+            6. Quota/credits and secrets: provider errors in logs or job parameters.
+
+            Then:
+            - Search open issues first:
+              GH_TOKEN="$QOTD_OPS_TOKEN" gh issue list --repo Hunterb9101/qotd-ops --state open
+              If one covers the same failure, comment there instead of filing another.
+            - Otherwise file ONE issue with GH_TOKEN="$QOTD_OPS_TOKEN" gh issue create
+              --repo Hunterb9101/qotd-ops: Summary, Impact (which Days/Players affected,
+              as counts), Timeline (UTC), Root cause with evidence, Fix (code vs ops),
+              and "Human action required" listing exactly what a person must do (e.g.
+              apply a schema migration, top up provider credits, grant an IAM role).
+            - If the fix is a code change: `git checkout -b incident/<short-slug>`, add or
+              update the behavior specification in behaviors/ and deterministic tests per
+              AGENTS.md, run `python -m pytest tests` and `python -m ruff check qotd tests`,
+              commit, `git push -u origin incident/<short-slug>`, then
+              GH_TOKEN="$QOTD_OPS_TOKEN" gh pr create --draft --repo Hunterb9101/qotd with a
+              PII-free description that links the qotd-ops issue by URL only. Add the PR URL
+              to the issue.
+            - You have read-only cloud access. Never re-run jobs, change GCP resources,
+              send email, or merge anything. If you cannot determine the cause, say so in
+              the issue with what you ruled out.
