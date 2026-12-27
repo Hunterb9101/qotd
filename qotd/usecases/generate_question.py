@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from qotd.domain.categories import QUESTION_CATEGORIES
 from qotd.domain.generator import shuffle_answer_options
 from qotd.domain.models import GeneratedQuestionCandidate, Question, QuestionTopic
+from qotd.domain.player_interests import TailoredTopic
 from qotd.domain.validation import validate_question
 from qotd.external.llm.core import LLMClient
 from qotd.domain.canonical import new_id
@@ -104,6 +105,8 @@ class QuestionQualityReviewOutput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    player_reasoning: str
+    difficulty: Literal["too_obvious", "fair", "too_obscure"]
     approved: bool
     rejection_reasons: list[str]
 
@@ -157,6 +160,7 @@ class LLMQuestionGenerator:
                 "category": category,
                 "topic": {"title": topic.title, "summary": topic.summary},
                 "lenses": list(topic.lenses),
+                "player_knowledge": topic.player_knowledge,
                 "evidence": [
                     {"title": result.title, "url": result.url, "snippet": result.snippet}
                     for result in evidence
@@ -197,7 +201,7 @@ class LLMQuestionGenerator:
 
 @dataclass(frozen=True)
 class LLMQuestionEvaluator:
-    """Use an LLM to reject answer leakage and semantically unfair questions."""
+    """Use an LLM to reject leaking, unclear, unfair, or badly pitched questions."""
 
     llm_client: LLMClient
     prompt_path: Path = DEFAULT_EVALUATION_PROMPT_PATH
@@ -213,6 +217,7 @@ class LLMQuestionEvaluator:
             payload={
                 "category": candidate.category,
                 "topic": candidate.topic_source.title,
+                "player_knowledge": candidate.topic_source.player_knowledge,
                 "question": {
                     "prompt": question.prompt,
                     "options": question.options,
@@ -229,6 +234,12 @@ class LLMQuestionEvaluator:
             usecase_run_id=self.usecase_run_id or new_id(),
         )
         reasons = tuple(reason.strip() for reason in data.rejection_reasons if reason.strip())
+        if data.difficulty != "fair":
+            label = data.difficulty.replace("_", " ")
+            return (
+                f"the fact is {label} for Players; use a different fact: "
+                + ("; ".join(reasons) or data.player_reasoning),
+            )
         if data.approved:
             return ()
         return reasons or ("LLM evaluator rejected the question without a specific reason",)
@@ -244,6 +255,7 @@ class GenerateResearchedQuestionConfig:
     attempts: int = 3
     search_result_limit: int = 5
     usecase_run_id: str | None = None
+    tailored_topic: TailoredTopic | None = None
 
 
 @dataclass(frozen=True)
@@ -477,7 +489,11 @@ def generate_researched_question(
     generate_question = _with_usecase_run_id(generate_question, usecase_run_id)
     evaluate_question = _with_usecase_run_id(evaluate_question, usecase_run_id)
     seed = config.seed if config.seed is not None else config.game_date.isoformat()
-    category = choose_category(config.categories, seed=seed)
+    category = (
+        config.tailored_topic.interest
+        if config.tailored_topic is not None
+        else choose_category(config.categories, seed=seed)
+    )
     lenses = choose_lens_pairs(1, seed=seed)[0]
     rejection_reasons: list[str] = []
     research_evidence: tuple[WebSearchResult, ...] = ()
@@ -491,6 +507,7 @@ def generate_researched_question(
                 lenses=lenses,
                 limit=config.search_result_limit,
                 seed=seed,
+                tailored_topic=config.tailored_topic,
             )
             if discovered is None:
                 issues = ("search returned no viable evidence",)

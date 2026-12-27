@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict
 
 from qotd.domain.models import QuestionTopic
+from qotd.domain.player_interests import TailoredTopic
 from qotd.external.llm.core import LLMClient
 from qotd.domain.canonical import new_id
 from qotd.external.web_search.core import (
@@ -93,21 +94,32 @@ def discover_question_topic_from_web(
     lenses: tuple[str, str],
     limit: int,
     seed: str | int,
+    tailored_topic: TailoredTopic | None = None,
 ) -> DiscoveredWebQuestionTopic | None:
     """Select one viable topic direction and retain any source evidence."""
 
-    results = search_client.search(
+    brief = (
         f"{category} trivia facts; as of date: {game_date.isoformat()}; "
         f"subject lens: {lenses[0]}; story angle: {lenses[1]}; "
-        "surprising approachable topics; timely creative directions",
-        limit=limit,
+        "surprising approachable topics; timely creative directions"
     )
+    player_knowledge = ""
+    if tailored_topic is not None:
+        player_knowledge = f"{tailored_topic.focus}. {tailored_topic.depth}"
+        brief += f"; Player Interest: {player_knowledge}"
+    results = search_client.search(brief, limit=limit)
     viable = tuple(result for result in results if result.title.strip() and result.snippet.strip())
     if not viable:
         return None
     ordered = sorted(viable, key=_authority_score, reverse=True)
     selected = random.Random(seed).choice(ordered)
     return DiscoveredWebQuestionTopic(
-        topic=QuestionTopic(selected.title, selected.snippet, selected.url, lenses=lenses),
+        topic=QuestionTopic(
+            selected.title,
+            selected.snippet,
+            selected.url,
+            lenses=lenses,
+            player_knowledge=player_knowledge,
+        ),
         evidence=tuple(result for result in viable if is_valid_web_search_result(result)),
     )

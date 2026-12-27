@@ -28,7 +28,8 @@ Search across these lanes and use whichever naturally fit the assigned category,
 
 ## Selection standards
 
-- Prefer broadly recognizable entities with a surprising, playful, or oddly specific fact behind them.
+- Prefer entities that most American adults would recognize by name, with a surprising or playful story they could partly reason out. Skip niche brands, trade promotions, and people known mainly to specialists.
+- When the editorial brief names a Player Interest, every topic must belong to it. Prefer entities that people with the described knowledge would recognize, even if most adults would not. A timely hook is optional.
 - Diversify the proposed entities; do not return several versions of the same story.
 - Avoid partisan politics, tragedy, active legal disputes, medical advice, rumors, and spoilers.
 - Volatile details are allowed in the direction, but the direction must tell the downstream generator to use them only as a hook and research a stable answerable fact.
