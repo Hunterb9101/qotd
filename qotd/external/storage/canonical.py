@@ -55,6 +55,9 @@ class CanonicalState(ABC):
     def record_submission(self, submission: Submission) -> Submission: ...
 
     @abstractmethod
+    def find_submissions_between(self, *, starts_on: date, ends_on: date) -> tuple[Submission, ...]: ...
+
+    @abstractmethod
     def find_game(self, *, day: date) -> Game | None: ...
 
     @abstractmethod
