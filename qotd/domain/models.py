@@ -18,6 +18,7 @@ class QuestionTopic:
     summary: str
     source_url: str
     lenses: tuple[str, ...] = ()
+    player_knowledge: str = ""
 
 
 @dataclass(frozen=True)

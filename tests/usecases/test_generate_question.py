@@ -45,6 +45,8 @@ class RecordingLLM:
         if schema_name == "qotd_question_quality_review":
             self.evaluation_count += 1
             return model.model_validate({
+                "player_reasoning": "Players recognize the planets.",
+                "difficulty": "fair",
                 "approved": self.evaluation_count > 1,
                 "rejection_reasons": [] if self.evaluation_count > 1 else ["Make the wording clearer"],
             })

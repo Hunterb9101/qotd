@@ -43,7 +43,7 @@ Generate question candidates for a topic without sending email or reading or wri
 python -m qotd generate-samples --topic "cheese history" --count 3
 ```
 
-The command requires `OPENAI_API_KEY` and uses `OPENAI_GENERATOR_MODEL` when set. The generator can research each candidate with web search.
+The command requires `OPENAI_API_KEY` and uses `OPENAI_GENERATOR_MODEL` and `OPENAI_EVALUATOR_MODEL` when set. The generator can research each candidate with web search.
 
 Samples draw from the defined trivia categories without repeating one until the set is exhausted. Pass `--category` to use one category for the entire batch. The command prints structured JSON containing each question, four options, the correct option, and source metadata.
 

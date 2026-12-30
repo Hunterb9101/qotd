@@ -64,6 +64,12 @@ made at least one [**Submission**](#submission) during that Series. Activity is
 independent of [**Score**](#score), so an active Player may have a zero or
 negative Score.
 
+#### Player Interest
+
+A subject that [**Players**](#player) know better than the general public. A
+tailored [**Question**](#question) draws on one Player Interest and is pitched
+to that knowledge.
+
 #### Organizer
 
 An individual authorized to prepare [**Games**](#game) and submit

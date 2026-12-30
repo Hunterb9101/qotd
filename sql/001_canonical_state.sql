@@ -63,6 +63,9 @@ USING (
   UNION ALL
   SELECT "openai", "gpt-5.4-mini", TIMESTAMP("2026-03-17"),
     NUMERIC '0.75', NUMERIC '0.075', NUMERIC '4.50', NUMERIC '0.01'
+  UNION ALL
+  SELECT "openai", "gpt-5.6-terra", TIMESTAMP("2026-12-27"),
+    NUMERIC '2.00', NUMERIC '0.20', NUMERIC '12.00', NUMERIC '0.01'
 ) AS source
 ON target.provider = source.provider
   AND target.model = source.model

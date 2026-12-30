@@ -52,9 +52,29 @@ Correct every issue below in the new candidate:
 - Let the sender's personality remain visible. When the fact would otherwise sound dry, include one brief personal reaction, audience-directed comment, or playful parenthetical. Keep it natural, readable, and limited to one aside.
 - Slightly casual phrasing is welcome, but do not deliberately add spelling or factual errors and do not become incoherent.
 - Prefer surprising, oddly specific facts from broadly approachable subjects such as geography, pop culture, sports, holidays, records, brands, or school-adjacent knowledge.
-- Look beyond introductory and commonly repeated trivia. Do not default to first, earliest, oldest, largest, most expensive, or who-invented-it facts unless the specific story is unusually compelling.
-- Aim for accessible-to-moderate difficulty: interesting to guess without requiring obscure expert knowledge.
+- Do not default to first, earliest, oldest, largest, most expensive, or who-invented-it facts unless the specific story is unusually compelling.
+- Name the person, work, product, or thing the question is about. Never write "this designer" or "this show" without saying which one, unless identifying it is the question and the prompt gives real clues.
 - Use the provided category as the broad trivia category.
+
+## Difficulty
+
+Players are adult friends in the United States with ordinary general knowledge, answering from memory. Aim for a question that some of them get right and some get wrong.
+{% if player_knowledge %}
+For this question, Players know the subject well: {{ player_knowledge }}
+
+The fact being asked about, not just the setup, must be about that subject. Do not drift to a loosely connected person, company, or event. Go deeper than you would for the general public. Skip the facts every casual fan knows, and ask something that people with this knowledge could remember or work out. The rules below still apply, judged by that knowledge.
+{% endif %}
+Use this test: a typical Player should be able to finish the sentence "It's probably ___, because ___".
+
+- A good clue gives them a reason that could still be wrong. "Which fish grinds up coral and poops out sand?" is good among four reef fish, because a parrotfish's beak fits but the others stay possible.
+- A giveaway makes the reason "the word is right there". Asking for a "hedgehog game" when one option is Sonic the Hedgehog is a giveaway, and so is asking for a Spanish garment when only one option is Spanish.
+- A blind guess has no reason at all. "What year did this pattern first appear?" gives nothing to favor one year over another.
+
+- Choose a subject most Players recognize, then ask for a detail they can reason about using memory, a clue, or elimination.
+- Too obvious: something everyone has seen firsthand, the meaning of an everyday phrase, or a clue that matches only one option because of a shared word, language, or defining trait.
+- Too obscure: an exact year, internal product name, minor trade or promotional history, or a set of names most Players have never heard of. If every option would look equally random to a Player, choose another fact.
+- Surprise should come from the answer, not from how little-known the subject is.
+- Consider at least three different facts about the topic before writing. Imagine a typical Player reading only the prompt and options for each, discard any they would answer instantly or guess blindly, and use the best of the rest.
 
 ## Answers and evidence
 
@@ -68,6 +88,11 @@ Correct every issue below in the new candidate:
 - Copy each evidence excerpt word for word from its source. Do not paraphrase it.
 - The correct option is checked by exact, case-insensitive text matching: its full text must appear word for word in at least one evidence excerpt, and no distractor's text may appear in any excerpt. Write the correct option as a short phrase lifted directly from an excerpt (for example `1.0 percent egg yolk solids`, not `at least 1% egg yolk solids`). Do not write the correct option as a paraphrase, an explanation, or a full sentence.
 - Do not reveal or strongly hint at the correct option in the question wording.
+
+The prompt text is also checked automatically, and failing either check rejects the question:
+
+- The prompt does not contain the text of the correct option.
+- The prompt does not use the words today, current, currently, latest, live, price, ranking, standing, or standings.
 
 ## Safety and quality
 

@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import date
 
 from qotd.domain.dates import current_game_date, previous_game_day
+from qotd.domain.player_interests import tailored_topic_for_day
 from qotd.external.llm.openai import build_openai_llm_client
 from qotd.external.storage.bigquery import build_bigquery_state_store
 from qotd.external.email.gmail import search_messages
@@ -40,8 +41,9 @@ from qotd.usecases.generate_question import (
 
 DEFAULT_BIGQUERY_DATASET = "qotd"
 DEFAULT_OPENAI_INTERPRETER_MODEL = "gpt-5.4"
-DEFAULT_OPENAI_GENERATOR_MODEL = "gpt-5.4-mini"
-DEFAULT_OPENAI_WEB_SEARCH_MODEL = "gpt-5.4-mini"
+DEFAULT_OPENAI_GENERATOR_MODEL = "gpt-5.6-terra"
+DEFAULT_OPENAI_EVALUATOR_MODEL = "gpt-5.6-terra"
+DEFAULT_OPENAI_WEB_SEARCH_MODEL = "gpt-5.6-terra"
 
 
 def parse_date(value: str) -> date:
@@ -133,6 +135,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.environ.get("OPENAI_GENERATOR_MODEL", DEFAULT_OPENAI_GENERATOR_MODEL),
     )
     publish_parser.add_argument(
+        "--openai-evaluator-model",
+        default=os.environ.get("OPENAI_EVALUATOR_MODEL", DEFAULT_OPENAI_EVALUATOR_MODEL),
+    )
+    publish_parser.add_argument(
         "--openai-web-search-model",
         default=os.environ.get("OPENAI_WEB_SEARCH_MODEL", DEFAULT_OPENAI_WEB_SEARCH_MODEL),
     )
@@ -151,6 +157,10 @@ def build_parser() -> argparse.ArgumentParser:
     samples_parser.add_argument(
         "--openai-generator-model",
         default=os.environ.get("OPENAI_GENERATOR_MODEL", DEFAULT_OPENAI_GENERATOR_MODEL),
+    )
+    samples_parser.add_argument(
+        "--openai-evaluator-model",
+        default=os.environ.get("OPENAI_EVALUATOR_MODEL", DEFAULT_OPENAI_EVALUATOR_MODEL),
     )
     add_google_options(samples_parser)
     score_parser = subparsers.add_parser("score-responses", help="Collect and score QOTD replies")
@@ -243,16 +253,24 @@ def main() -> None:
                 llm_client=llm_client,
                 use_web_search=True,
             )
+            evaluator_client = build_openai_llm_client(
+                api_key=args.openai_api_key,
+                model=args.openai_evaluator_model,
+                state=state_store,
+            )
             topic_discovery_client = build_openai_llm_client(
                 api_key=args.openai_api_key,
                 model=args.openai_web_search_model,
                 state=state_store,
             )
             return generate_researched_question(
-                GenerateResearchedQuestionConfig(game_date=game_date),
+                GenerateResearchedQuestionConfig(
+                    game_date=game_date,
+                    tailored_topic=tailored_topic_for_day(game_date),
+                ),
                 search_client=LLMTopicDiscoverer(llm_client=topic_discovery_client),
                 generate_question=llm_generator,
-                evaluate_question=LLMQuestionEvaluator(llm_client=llm_client),
+                evaluate_question=LLMQuestionEvaluator(llm_client=evaluator_client),
             ).candidate.question
 
         send_result = send_question(
@@ -293,6 +311,11 @@ def main() -> None:
             model=args.openai_generator_model,
             state=state_store,
         )
+        evaluator_client = build_openai_llm_client(
+            api_key=args.openai_api_key,
+            model=args.openai_evaluator_model,
+            state=state_store,
+        )
         candidates = generate_question_samples(
             GenerateQuestionSamplesConfig(
                 topic=args.topic,
@@ -304,7 +327,7 @@ def main() -> None:
                 llm_client=llm_client,
                 use_web_search=True,
             ),
-            evaluate_question=LLMQuestionEvaluator(llm_client=llm_client),
+            evaluate_question=LLMQuestionEvaluator(llm_client=evaluator_client),
         )
         print(json.dumps({"topic": args.topic, "candidates": [asdict(item) for item in candidates]}, indent=2))
 
