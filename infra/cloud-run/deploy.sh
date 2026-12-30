@@ -10,7 +10,15 @@ IMAGE_TAG="${IMAGE_TAG:?Set IMAGE_TAG to an immutable image tag or digest.}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/qotd:${IMAGE_TAG}"
 RUNTIME_SERVICE_ACCOUNT="${RUNTIME_SERVICE_ACCOUNT:-qotd-runner@${PROJECT_ID}.iam.gserviceaccount.com}"
 SCHEDULER_SERVICE_ACCOUNT="${SCHEDULER_SERVICE_ACCOUNT:-qotd-scheduler@${PROJECT_ID}.iam.gserviceaccount.com}"
-ENV_FILE="infra/cloud-run/job-environment.yaml"
+# gcloud accepts only one source of Job environment variables, so add the commit
+# to a copy of the reviewed file. Each Question Generation records it.
+ENV_DIRECTORY="$(mktemp -d)"
+trap 'rm -rf "$ENV_DIRECTORY"' EXIT
+ENV_FILE="$ENV_DIRECTORY/job-environment.yaml"
+{
+  cat infra/cloud-run/job-environment.yaml
+  printf '\nQOTD_CODE_COMMIT: "%s"\n' "$IMAGE_TAG"
+} > "$ENV_FILE"
 # ``preserve`` is appropriate for normal redeploys: changing the Job image
 # must not silently stop an enabled production schedule. New triggers remain
 # paused so that an initial deployment still requires an explicit cutover.

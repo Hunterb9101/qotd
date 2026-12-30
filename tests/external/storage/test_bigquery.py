@@ -15,7 +15,7 @@ import pytest
 
 from datetime import UTC, date, datetime
 
-from qotd.domain.canonical import AICall, GAME_PENDING, GAME_PUBLISHED, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, PUBLICATION_AUTOMATED, SCORE_EVENT_AUTOMATIC, SCORE_EVENT_MANUAL, Game, OrganizerInstruction, OutboundMessage, Player, ScoreEvent, Series, Submission, new_id
+from qotd.domain.canonical import AICall, GAME_PENDING, GAME_PUBLISHED, GAME_SCORED, INSTRUCTION_APPLIED, OUTBOUND_PENDING, OUTBOUND_SENT, PUBLICATION_AUTOMATED, QuestionGeneration, SCORE_EVENT_AUTOMATIC, SCORE_EVENT_MANUAL, Game, OrganizerInstruction, OutboundMessage, Player, ScoreEvent, Series, Submission, new_id
 from qotd.external.storage.bigquery import BQAdapter, MAX_TRANSACTION_ATTEMPTS, build_bigquery_state_store
 from qotd.provision import provision_canonical_state
 
@@ -215,7 +215,11 @@ def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
     state.publish_game(game, series=series, outbound_message=outbound)
     state.set_answer(game)
     state.discard_pending_game(day=game.day)
-    state.replace_pending_game(game, series=series, outbound_message=outbound)
+    for code_commit in ("dry-run-commit", None):
+        state.replace_pending_game(
+            game, series=series, outbound_message=outbound,
+            generation=QuestionGeneration(game.id, "dry-run", now, code_commit),
+        )
     state.score_game(replace(game, scored_at=now), score_events=(automatic_event,), outbound_messages=(outbound,))
     state.record_manual_score_event(manual_event)
     state.record_instruction_score_event(player=player, instruction=instruction, event=manual_event)
@@ -229,6 +233,7 @@ def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
     assert state.find_latest_answered_game_before(day=game.day) is None
     assert state.find_latest_scored_game_before(day=game.day) is None
     assert state.find_games_between(starts_on=game.day, ends_on=game.day) == ()
+    assert state.find_recent_question_generations(through=game.day) == ()
     assert state.find_outbound_message(idempotency_key=outbound.idempotency_key) is None
     assert state.read_scoreboard(series_id="dry-run-series") == ()
 

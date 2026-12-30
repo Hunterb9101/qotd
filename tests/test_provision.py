@@ -35,6 +35,7 @@ TABLE_FIELDS = {
         "publication_instruction_id", "deadline_at", "correct_option", "answer_source_url",
         "answer_source_note", "answer_instruction_id", "scored_at", "created_at", "updated_at",
     },
+    "question_generations": {"game_id", "usecase_run_id", "code_commit", "created_at"},
     "organizer_instructions": {
         "id", "source_message_key", "sender_email", "subject", "received_at", "action",
         "status", "rejection_reason", "processed_at",

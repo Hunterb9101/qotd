@@ -13,6 +13,7 @@ from qotd.domain.canonical import (
     OrganizerInstruction,
     OutboundMessage,
     Player,
+    QuestionGeneration,
     ScoreEvent,
     ScoreboardEntry,
     Series,
@@ -31,6 +32,7 @@ class InMemoryAdapter(CanonicalState):
         self.ai_calls: dict[str, AICall] = {}
         self.series: dict[str, Series] = {}
         self.games: dict[str, Game] = {}
+        self.question_generations: dict[str, QuestionGeneration] = {}
         self.instructions: dict[str, OrganizerInstruction] = {}
         self.submissions: dict[str, Submission] = {}
         self.score_events: dict[str, ScoreEvent] = {}
@@ -206,10 +208,20 @@ class InMemoryAdapter(CanonicalState):
                 del self.games[game_id]
 
     def replace_pending_game(
-        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None
+        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None,
+        generation: QuestionGeneration | None = None,
     ) -> Game:
         self.discard_pending_game(day=game.day)
-        return self.publish_game(game, series=series, outbound_message=outbound_message)
+        published = self.publish_game(game, series=series, outbound_message=outbound_message)
+        if generation is not None and generation.game_id == published.id:
+            self.question_generations.setdefault(published.id, generation)
+        return published
+
+    def find_recent_question_generations(self, *, through: date) -> tuple[QuestionGeneration, ...]:
+        generations = [
+            item for item in self.question_generations.values() if self.games[item.game_id].day <= through
+        ]
+        return tuple(sorted(generations, key=lambda item: self.games[item.game_id].day, reverse=True)[:2])
 
     def set_answer(self, game: Game) -> Game:
         current = self.games.get(game.id)

@@ -399,7 +399,14 @@ def score_responses(
         skipped_processing_keys=(),
         standings=standings,
     )
-    body = build_organizer_update_body(question, scoring)
+    generations = config.state_store.find_recent_question_generations(through=game_date)
+    is_generated = bool(generations) and generations[0].game_id == game.id
+    body = build_organizer_update_body(
+        question,
+        scoring,
+        code_commit=generations[0].code_commit if is_generated else None,
+        previous_code_commit=generations[1].code_commit if is_generated and len(generations) > 1 else None,
+    )
     update_key = f"scoring-update:{game.id}"
     existing_intent = config.state_store.find_outbound_message(idempotency_key=update_key)
     intent = existing_intent or OutboundMessage(

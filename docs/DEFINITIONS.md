@@ -137,6 +137,13 @@ The [**Player**](#player)-facing prompt, exactly four multiple-choice options
 labeled `A` through `D`, one [**Answer**](#answer), and source information
 supporting that [**Answer**](#answer).
 
+#### Question Generation
+
+A record of how a generated [**Question**](#question) was produced for its
+[**Game**](#game): the code commit that ran and the
+[**Use Case Run**](#use-case-run) whose [**AI Calls**](#ai-call) produced it.
+A manually published Question has none.
+
 #### Answer
 
 The selected option and source information that scoring uses for a

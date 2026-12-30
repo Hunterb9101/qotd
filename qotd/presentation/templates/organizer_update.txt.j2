@@ -5,6 +5,10 @@ Question:
 
 Answer: {{ question.correct_option }}. {{ question.options[question.correct_option] }}
 Source: {{ question.source_url }}
+{% if code_commit -%}
+Code version: {{ code_commit[:7] }}{% if previous_code_commit and previous_code_commit != code_commit %} (changed from {{ previous_code_commit[:7] }}){% endif %}
+
+{% endif -%}
 
 Correct replies:
 {% for reply in result.correct -%}

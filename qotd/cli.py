@@ -8,6 +8,7 @@ import os
 from dataclasses import asdict
 from datetime import date
 
+from qotd.domain.canonical import new_id
 from qotd.domain.dates import current_game_date, previous_game_day
 from qotd.domain.player_interests import tailored_topic_for_day
 from qotd.external.llm.openai import build_openai_llm_client
@@ -243,6 +244,8 @@ def main() -> None:
             oauth_client_secret=args.oauth_client_secret,
             oauth_refresh_token=args.oauth_refresh_token,
         )
+        usecase_run_id = new_id()
+
         def generate_question(game_date: date, _state_store: object):
             llm_client = build_openai_llm_client(
                 api_key=args.openai_api_key,
@@ -267,6 +270,7 @@ def main() -> None:
                 GenerateResearchedQuestionConfig(
                     game_date=game_date,
                     tailored_topic=tailored_topic_for_day(game_date),
+                    usecase_run_id=usecase_run_id,
                 ),
                 search_client=LLMTopicDiscoverer(llm_client=topic_discovery_client),
                 generate_question=llm_generator,
@@ -285,6 +289,8 @@ def main() -> None:
                 google_group_email=args.google_group_email,
                 question_generator=generate_question,
                 dry_run=args.dry_run,
+                usecase_run_id=usecase_run_id,
+                code_commit=os.environ.get("QOTD_CODE_COMMIT") or None,
             )
         )
         print(
