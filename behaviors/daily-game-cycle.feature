@@ -19,6 +19,12 @@ Feature: Run an automated daily Game
     And it creates immutable Score Events for the resulting outcomes
     And a Submission received at or after the Deadline does not affect scoring
 
+  Scenario: Keep daily scoring proportional to new Submissions
+    Given Submissions from earlier Days in the current and preceding Series are already retained
+    When scoring collects correlated Player Submissions
+    Then it records only Submissions that are not already retained
+    And a newly discovered late Submission for an earlier Day is still retained for audit
+
   Scenario: Give the Organizer a scoring update and Players a recap
     Given a Game has been scored
     When the Organizer update is rendered

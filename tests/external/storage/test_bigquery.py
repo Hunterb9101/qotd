@@ -229,6 +229,7 @@ def test_bigquery_dry_run_validates_every_canonical_state_query() -> None:
     assert state.find_latest_answered_game_before(day=game.day) is None
     assert state.find_latest_scored_game_before(day=game.day) is None
     assert state.find_games_between(starts_on=game.day, ends_on=game.day) == ()
+    assert state.find_submissions_between(starts_on=game.day, ends_on=game.day) == ()
     assert state.find_outbound_message(idempotency_key=outbound.idempotency_key) is None
     assert state.read_scoreboard(series_id="dry-run-series") == ()
 
