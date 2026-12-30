@@ -165,18 +165,35 @@ def collect_reply_candidates(
     return candidates
 
 
+def retained_submissions(state: CanonicalState, *, starts_on: date, ends_on: date) -> dict[str, Submission]:
+    """Return retained Submissions for a range of Days, keyed by source message."""
+
+    return {
+        item.source_message_key: item
+        for item in state.find_submissions_between(starts_on=starts_on, ends_on=ends_on)
+    }
+
+
 def collect_submissions(
-    *, state: CanonicalState, game: Game, replies: list[SubmissionCandidate], collected_at: datetime
+    *, state: CanonicalState, game: Game, replies: list[SubmissionCandidate], collected_at: datetime,
+    retained: dict[str, Submission],
 ) -> dict[str, Submission]:
-    """Persist every discovered Player Submission, including late and superseded records."""
+    """Persist newly discovered Player Submissions, including late and superseded records.
+
+    Each write is a multi-second BigQuery transaction, so replies in ``retained`` are not written again.
+    """
 
     submissions: dict[str, Submission] = {}
     for reply in replies:
+        message_key = gmail_message_key(reply.gmail_message_id)
+        if message_key in retained:
+            submissions[message_key] = retained[message_key]
+            continue
         player = state.create_or_find_player(email=reply.sender_email)
         received_at = parse_iso_datetime(reply.received_at)
         recorded = state.record_submission(
             Submission(
-                id=new_id(), source_message_key=gmail_message_key(reply.gmail_message_id), game_id=game.id,
+                id=new_id(), source_message_key=message_key, game_id=game.id,
                 player_id=player.id, body_text=reply.body_text, received_at=received_at,
                 is_eligible=received_at < game.deadline_at, created_at=collected_at, updated_at=collected_at,
             )
@@ -193,6 +210,7 @@ def collect_recent_submissions(
 
     current_start = scoring_day.replace(day=1)
     preceding_start = (current_start - timedelta(days=1)).replace(day=1)
+    retained = retained_submissions(state, starts_on=preceding_start, ends_on=scoring_day)
     for game in state.find_games_between(starts_on=preceding_start, ends_on=scoring_day):
         if game.status == "pending" or game.question_prompt is None or game.question_options is None:
             continue
@@ -205,7 +223,9 @@ def collect_recent_submissions(
         replies = collect_reply_candidates(
             fetch_messages(gmail_reply_query(game_date=game.day, scoring_date=scoring_day)), question=question, sender=sender
         )
-        collect_submissions(state=state, game=game, replies=replies, collected_at=collected_at)
+        collect_submissions(
+            state=state, game=game, replies=replies, collected_at=collected_at, retained=retained
+        )
 
 
 def collect_submissions_for_day(
@@ -226,7 +246,12 @@ def collect_submissions_for_day(
         question=question,
         sender=sender,
     )
-    return tuple(collect_submissions(state=state, game=game, replies=replies, collected_at=current_time).values())
+    return tuple(
+        collect_submissions(
+            state=state, game=game, replies=replies, collected_at=current_time,
+            retained=retained_submissions(state, starts_on=game_day, ends_on=game_day),
+        ).values()
+    )
 
 
 def score_responses(
@@ -353,7 +378,8 @@ def score_responses(
     if game is None:
         raise RuntimeError(f"No Game found for {game_date.isoformat()}")
     submissions_by_message_key = collect_submissions(
-        state=config.state_store, game=game, replies=replies, collected_at=current_time
+        state=config.state_store, game=game, replies=replies, collected_at=current_time,
+        retained=retained_submissions(config.state_store, starts_on=game_date, ends_on=game_date),
     )
     events: list[ScoreEvent] = []
     scored_event_emails: list[tuple[ScoreEvent, str]] = []

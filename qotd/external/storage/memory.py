@@ -154,6 +154,11 @@ class InMemoryAdapter(CanonicalState):
             )
         return self.submissions[recorded.id]
 
+    def find_submissions_between(self, *, starts_on: date, ends_on: date) -> tuple[Submission, ...]:
+        return tuple(
+            item for item in self.submissions.values() if starts_on <= self.games[item.game_id].day <= ends_on
+        )
+
     def find_game(self, *, day: date) -> Game | None:
         return next((game for game in self.games.values() if game.day == day), None)
 

@@ -436,6 +436,17 @@ class BQAdapter(CanonicalState):
             raise RuntimeError("Submission creation committed without a readable Submission row")
         return Submission(**rows[0])
 
+    def find_submissions_between(self, *, starts_on: Any, ends_on: Any) -> tuple[Submission, ...]:
+        """Return every retained Submission for Games in an inclusive range of Days."""
+
+        rows = self.query_rows(
+            f"""SELECT submissions.* FROM `{self.table('submissions')}` AS submissions
+            JOIN `{self.table('games')}` AS games ON games.id = submissions.game_id
+            WHERE games.day BETWEEN @starts_on AND @ends_on""",
+            self._parameters({"starts_on": starts_on, "ends_on": ends_on}),
+        )
+        return tuple(Submission(**row) for row in rows)
+
     def find_game(self, *, day: Any) -> Game | None:
         """Return the Game for a Day, if one has been published or is pending."""
 

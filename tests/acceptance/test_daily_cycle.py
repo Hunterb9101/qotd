@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from qotd.domain.canonical import GAME_SCORED
+from qotd.domain.canonical import GAME_SCORED, Submission, gmail_message_key
 from qotd.domain.models import Question
 from qotd.domain.scoring import AnswerInterpretation
 from qotd.external.email.core import ParsedEmailMessage
@@ -148,3 +148,62 @@ def test_automated_daily_game_cycle_scores_submissions_and_recaps_results() -> N
     assert "3. grace@example.com — 0" in following_publication.email_body
     assert "4. lin@example.com — 0" in following_publication.email_body
     assert "Which radio call-sign alphabet word represents B?" in following_publication.email_body
+
+
+class _WriteCountingAdapter(InMemoryAdapter):
+    """Record which source messages scoring writes as Submissions."""
+
+    def __init__(self, *, clock: FixedClock) -> None:
+        super().__init__(clock=clock)
+        self.written: list[str] = []
+
+    def record_submission(self, submission: Submission) -> Submission:
+        self.written.append(submission.source_message_key)
+        return super().record_submission(submission)
+
+
+@pytest.mark.behavior("daily-game-cycle")
+def test_daily_scoring_records_only_submissions_that_are_not_already_retained() -> None:
+    days = (date(2026, 8, 10), date(2026, 8, 11), date(2026, 8, 12))
+    state = _WriteCountingAdapter(clock=FixedClock(datetime(2026, 8, 10, 18, tzinfo=UTC)))
+    mailbox: list[ParsedEmailMessage] = []
+
+    def reply(message_id: str, email: str, day: date, sent_at: datetime) -> None:
+        mailbox.append(
+            ParsedEmailMessage(message_id, "thread", email, f"Re: QOTD - {day:%m-%d-%y}", sent_at, "A")
+        )
+
+    def publish_and_score(game_day: date, scoring_day: date) -> list[str]:
+        send_question(
+            _send_config(
+                state=state, game_day=game_day, prompt="Which word represents A?",
+                clock=FixedClock(datetime(2026, 8, game_day.day, 18, tzinfo=UTC)),
+            ),
+            fetch_messages=lambda _query: [],
+        )
+        reply(f"ada-{game_day.day}", "ada@example.com", game_day, datetime(2026, 8, game_day.day, 20, tzinfo=UTC))
+        state.written.clear()
+        score_responses(
+            ScoreResponsesConfig(
+                scoring_date=scoring_day, game_date=game_day, sender="organizer@example.com",
+                organizer="organizer@example.com", gmail_user="organizer@example.com",
+                oauth_client_id="client", oauth_client_secret="secret", oauth_refresh_token="token",
+                state_store=state, dry_run=True,
+                clock=FixedClock(datetime(2026, 8, scoring_day.day, 14, tzinfo=UTC)),
+            ),
+            fetch_messages=lambda _query: mailbox,
+        )
+        return list(state.written)
+
+    assert publish_and_score(days[0], days[1]) == [gmail_message_key("ada-10")]
+
+    reply("grace-late", "grace@example.com", days[0], datetime(2026, 8, 11, 15, tzinfo=UTC))
+
+    assert sorted(publish_and_score(days[1], days[2])) == sorted(
+        [gmail_message_key("ada-11"), gmail_message_key("grace-late")]
+    )
+    late = next(
+        item for item in state.submissions.values() if item.source_message_key == gmail_message_key("grace-late")
+    )
+    assert late.ineligibility_reason == "late"
+    assert [event.points_delta for event in state.score_events.values()] == [1, 1]
