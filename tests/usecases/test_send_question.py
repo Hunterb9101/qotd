@@ -99,7 +99,7 @@ def test_publication_loser_does_not_send_another_question() -> None:
     """Only the run whose intent is persisted is allowed to deliver it."""
 
     class CompetingPublicationAdapter(InMemoryAdapter):
-        def replace_pending_game(self, game, *, series=None, outbound_message=None):  # type: ignore[no-untyped-def]
+        def replace_pending_game(self, game, *, series=None, outbound_message=None, generation=None):  # type: ignore[no-untyped-def]
             assert outbound_message is not None
             competing_intent = OutboundMessage(
                 id="competing-intent",
@@ -112,7 +112,7 @@ def test_publication_loser_does_not_send_another_question() -> None:
                 created_at=outbound_message.created_at,
                 game_id=outbound_message.game_id,
             )
-            return super().replace_pending_game(game, series=series, outbound_message=competing_intent)
+            return super().replace_pending_game(game, series=series, outbound_message=competing_intent, generation=generation)
 
     sent: list[EmailMessage] = []
     result = send_question(

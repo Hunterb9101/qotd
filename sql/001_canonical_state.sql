@@ -103,6 +103,13 @@ CREATE TABLE IF NOT EXISTS games (
   updated_at TIMESTAMP NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS question_generations (
+  game_id STRING NOT NULL,
+  usecase_run_id STRING NOT NULL,
+  code_commit STRING,
+  created_at TIMESTAMP NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS organizer_instructions (
   id STRING NOT NULL,
   source_message_key STRING NOT NULL,

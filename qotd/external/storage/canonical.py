@@ -11,6 +11,7 @@ from qotd.domain.canonical import (
     OrganizerInstruction,
     OutboundMessage,
     Player,
+    QuestionGeneration,
     ScoreEvent,
     ScoreboardEntry,
     Series,
@@ -79,8 +80,13 @@ class CanonicalState(ABC):
 
     @abstractmethod
     def replace_pending_game(
-        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None
+        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None,
+        generation: QuestionGeneration | None = None,
     ) -> Game: ...
+
+    @abstractmethod
+    def find_recent_question_generations(self, *, through: date) -> tuple[QuestionGeneration, ...]:
+        """Return the two latest Question Generations for Games up to a Day, newest first."""
 
     @abstractmethod
     def set_answer(self, game: Game) -> Game: ...

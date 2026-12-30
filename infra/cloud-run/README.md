@@ -94,6 +94,9 @@ gcloud builds submit --project=question-of-the-day-501919 \
 IMAGE_TAG=COMMIT_SHA bash infra/cloud-run/deploy.sh
 ```
 
+`deploy.sh` passes `IMAGE_TAG` to each Job as `QOTD_CODE_COMMIT`, which is
+recorded in each [Question Generation](../../docs/DEFINITIONS.md#question-generation).
+
 ## Continuous deployment from `main`
 
 `.github/workflows/deploy-cloud-run-jobs.yml` rebuilds the image and redeploys

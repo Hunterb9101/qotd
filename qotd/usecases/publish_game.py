@@ -5,7 +5,7 @@ from __future__ import annotations
 import calendar
 from datetime import date, datetime
 
-from qotd.domain.canonical import GAME_PUBLISHED, PUBLICATION_AUTOMATED, PUBLICATION_MANUAL, Game, OutboundMessage, Series, new_id
+from qotd.domain.canonical import GAME_PUBLISHED, PUBLICATION_AUTOMATED, PUBLICATION_MANUAL, Game, OutboundMessage, QuestionGeneration, Series, new_id
 from qotd.domain.dates import answer_cutoff_at, next_scoring_day, question_subject
 from qotd.domain.models import Question
 from qotd.external.storage.canonical import CanonicalState
@@ -34,6 +34,7 @@ def publish_manual_game(
 def publish_automated_game(
     *, state: CanonicalState, game_day: date, question: Question, message_id: str, published_at: datetime,
     outbound_message: OutboundMessage | None = None, game_id: str | None = None,
+    generation: QuestionGeneration | None = None,
 ) -> Game:
     """Discard a stale pending manual Game before automated publication."""
 
@@ -47,7 +48,7 @@ def publish_automated_game(
             message_id=message_id,
             published_at=published_at,
             series=series,
-        ), series=series, outbound_message=outbound_message
+        ), series=series, outbound_message=outbound_message, generation=generation
     )
 
 

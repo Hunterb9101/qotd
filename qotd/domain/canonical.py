@@ -80,6 +80,16 @@ class Game:
 
 
 @dataclass(frozen=True)
+class QuestionGeneration:
+    """How a generated Question was produced for its Game."""
+
+    game_id: str
+    usecase_run_id: str
+    created_at: datetime
+    code_commit: str | None = None
+
+
+@dataclass(frozen=True)
 class OrganizerInstruction:
     id: str
     source_message_key: str

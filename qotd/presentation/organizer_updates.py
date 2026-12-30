@@ -10,7 +10,13 @@ from qotd.domain.scoring import ScoringResult
 from qotd.presentation.rendering import render_template
 
 
-def build_organizer_update_body(question: StoredQuestion, result: ScoringResult) -> str:
+def build_organizer_update_body(
+    question: StoredQuestion,
+    result: ScoringResult,
+    *,
+    code_commit: str | None = None,
+    previous_code_commit: str | None = None,
+) -> str:
     """Build the organizer-only scoring update body."""
 
     game_date = date.fromisoformat(question.game_date)
@@ -22,4 +28,6 @@ def build_organizer_update_body(question: StoredQuestion, result: ScoringResult)
         result=result,
         is_final_weekday=is_final_weekday_of_month(game_date),
         winners=winners,
+        code_commit=code_commit,
+        previous_code_commit=previous_code_commit,
     )

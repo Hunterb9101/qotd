@@ -11,7 +11,7 @@ from typing import Callable
 from qotd.domain.dates import question_subject
 from qotd.domain.clock import Clock, SystemClock
 from qotd.domain.generator import generate_placeholder_question
-from qotd.domain.canonical import Game, OUTBOUND_PENDING, OutboundMessage, new_id
+from qotd.domain.canonical import Game, OUTBOUND_PENDING, OutboundMessage, QuestionGeneration, new_id
 from qotd.domain.models import Question, StoredQuestion
 from qotd.domain.validation import validate_question
 from qotd.external.email.core import ParsedEmailMessage
@@ -45,6 +45,8 @@ class SendQuestionConfig:
     question_generator: QuestionGeneratorForDate | None = None
     dry_run: bool = False
     clock: Clock = field(default_factory=SystemClock)
+    usecase_run_id: str = field(default_factory=new_id)
+    code_commit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,6 +179,12 @@ def send_question(
         published_at=published_at,
         outbound_message=outbound_message,
         game_id=game_id,
+        generation=QuestionGeneration(
+            game_id=game_id,
+            usecase_run_id=config.usecase_run_id,
+            created_at=published_at,
+            code_commit=config.code_commit,
+        ),
     )
     persisted_intent = state.find_outbound_message(idempotency_key=publication_key)
     if persisted_intent is None:

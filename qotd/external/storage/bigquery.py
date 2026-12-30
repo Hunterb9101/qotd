@@ -16,6 +16,7 @@ from qotd.domain.canonical import (
     OrganizerInstruction,
     OutboundMessage,
     Player,
+    QuestionGeneration,
     ScoreEvent,
     ScoreboardEntry,
     Series,
@@ -558,7 +559,8 @@ class BQAdapter(CanonicalState):
         self.transaction_rows(statement, self._parameters({"day": day}))
 
     def replace_pending_game(
-        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None
+        self, game: Game, *, series: Series | None = None, outbound_message: OutboundMessage | None = None,
+        generation: QuestionGeneration | None = None,
     ) -> Game:
         series_table = self.table('series')
         game_table = self.table("games")
@@ -588,9 +590,30 @@ class BQAdapter(CanonicalState):
                 WHERE NOT EXISTS (SELECT 1 FROM `{self.table('outbound_messages')}` WHERE idempotency_key = @outbound_idempotency_key);
             """
             values.update(outbound)
+        if generation is not None:
+            generation_fields = tuple(asdict(generation))
+            statement += f"""
+                INSERT INTO `{self.table('question_generations')}` ({", ".join(generation_fields)})
+                SELECT {", ".join(f"@generation_{field}" for field in generation_fields)}
+                FROM (SELECT 1)
+                WHERE EXISTS (SELECT 1 FROM `{game_table}` WHERE id = @generation_game_id)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM `{self.table('question_generations')}` WHERE game_id = @generation_game_id
+                  );
+            """
+            values.update({f"generation_{key}": value for key, value in asdict(generation).items()})
         statement += f"SELECT * FROM `{game_table}` WHERE day = @day;"
         values.update(series_values)
         return self._game_from_rows(self.transaction_rows(statement, self._parameters(values)), fallback=published)
+
+    def find_recent_question_generations(self, *, through: Any) -> tuple[QuestionGeneration, ...]:
+        rows = self.query_rows(
+            f"""SELECT generations.* FROM `{self.table('question_generations')}` AS generations
+            JOIN `{self.table('games')}` AS games ON games.id = generations.game_id
+            WHERE games.day <= @through ORDER BY games.day DESC LIMIT 2""",
+            self._parameters({"through": through}),
+        )
+        return tuple(QuestionGeneration(**row) for row in rows)
 
     def _publication_series_statement(
         self, series: Series | None, source_fields: str, *, series_table: str
